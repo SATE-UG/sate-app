@@ -335,7 +335,7 @@ test('PWA: Mehr Zahlen (früher Dashboard, v30 bis v35) – dichte Tabellen und 
   assert.match(html, /<p id="datum-zeile" class="datum-zeile"><\/p>\s*<div id="uebersicht-inhalt"><\/div>/);
   assert.doesNotMatch(html + css + lies('docs/app.js'), /kapsel-knopf|gruss-zeile/);
   assert.doesNotMatch(ansichten + css + html + lies('docs/app.js'), /dashboard-knopf|dashboardEinstieg|dash-einstieg|dashboardZeigen|dashboardAuffrischen|S\.blattZeigen\('Dashboard'/);
-  assert.match(ansichten, /S\.fuellen\(ziel,\s*typeof S\.aufgabenStart === 'function' \? S\.aufgabenStart\(\) : null,\s*bestellKarte\(u, a\),\s*inventurHinweis\(u, a\.heute\),\s*jahrStart\(a\),\s*imBlick\(u, a\),/);
+  assert.match(ansichten, /S\.fuellen\(ziel,\s*typeof S\.aufgabenStart === 'function' \? S\.aufgabenStart\(\) : null,\s*bestellKarte\(u, a\),\s*inventurHinweis\(u, a\.heute\),\s*offenHinweis\(\),\s*jahrStart\(a\),\s*h\('div', \{ id: 'aktivitaet-inhalt' \}\),/);
   // Gerechnet wird in hilfen.js, einmal pro Antwort (zahlenDaten)
   assert.match(ansichten, /const d = H\.dashboardDaten\(a\.zeilen, a\.werte, a\.jv, a\.heute\);/);
   // Neuer Stand bei offenem Zahlen-Blatt: Inhalt wird an Ort und Stelle neu gebaut (Codex v30)
@@ -387,13 +387,13 @@ test('PWA: Mehr Zahlen (früher Dashboard, v30 bis v35) – dichte Tabellen und 
   assert.doesNotMatch(dash, /var\(--akzent\)/, 'in den Zahlen-Blättern ist nichts antippbar, also keine Akzentfarbe');
 });
 
-test('PWA: Start als Zusammenfassung (v37, seit v43 als Zeilen ohne Kacheln) – Aufgaben, Bestelltermin, „Dieses Jahr“ in Euro mit Verlauf, „Im Blick“', () => {
+test('PWA: Start als Zusammenfassung (v37, seit v43 als Zeilen ohne Kacheln, seit v49 entschlackt) – Aufgaben, Bestelltermin, Hinweise, „Dieses Jahr“ in Euro mit Verlauf', () => {
   const css = lies('docs/style.css');
   const ansichten = lies('docs/ansichten.js');
   // Reihenfolge: die eigenen Aufgaben (aufgaben.js, nur mit dem Tab im Sheet), Bestell-Karte (Mark: gut so), im
-  // Dezember/Januar die Jahresinventur, „Dieses Jahr“ als Zeilen, „Im Blick“ als Liste (Bestand, Kunden, seit v41 die
-  // offenen Rechnungen aus Lexware), „Zuletzt passiert“
-  assert.match(ansichten, /S\.fuellen\(ziel,\s*typeof S\.aufgabenStart === 'function' \? S\.aufgabenStart\(\) : null,\s*bestellKarte\(u, a\),\s*inventurHinweis\(u, a\.heute\),\s*jahrStart\(a\),\s*imBlick\(u, a\),\s*h\('div', \{ id: 'aktivitaet-inhalt' \}\),/);
+  // Dezember/Januar die Jahresinventur, überfällige Rechnungen als Hinweis (seit v49 statt der Liste „Im Blick“; Bestand
+  // und Kunden haben ihre eigenen Reiter), „Dieses Jahr“ als Zeilen, „Zuletzt passiert“
+  assert.match(ansichten, /S\.fuellen\(ziel,\s*typeof S\.aufgabenStart === 'function' \? S\.aufgabenStart\(\) : null,\s*bestellKarte\(u, a\),\s*inventurHinweis\(u, a\.heute\),\s*offenHinweis\(\),\s*jahrStart\(a\),\s*h\('div', \{ id: 'aktivitaet-inhalt' \}\),/);
   // Zeile „Dieses Jahr“: links klein der Name, groß die Zahl (zählt beim ersten Erscheinen hoch), darunter eine Zeile,
   // rechts der Verlauf; die ganze Zeile ist ein Knopf in die Zahlen mit ihrer Kennzahl
   assert.match(ansichten, /return h\('li', \{ class: 'kunde-zeile jz' \}, h\('button', \{ type: 'button', class: 'zeilen-knopf', 'data-start': o\.schluessel, onclick: o\.beiTipp, 'aria-label': o\.vorlesen \},/);
@@ -413,18 +413,22 @@ test('PWA: Start als Zusammenfassung (v37, seit v43 als Zeilen ohne Kacheln) –
   // Rohertrag mit der Marge in der Zeile darunter; der Vergleich läuft über dieselben vollen Monate wie in den Zahlen
   // (H.auswerten). Fehlen die Herstellkosten nur zum Teil, bleibt die Zeile mit Strich und Hinweis (Codex v37)
   assert.match(ansichten, /H\.auswerten\(a\.zeilen, mg\.kostenJeZeile, a\.heute, \{ kennzahl: 'rohertrag', jahr: jv\.jahr, nach: 'kanal' \}\)/);
-  assert.match(ansichten, /mg && j \? jahrZeile\(\{ schluessel: 'rohertrag', titel: 'Rohertrag', zahl: zahlDa\(j\.rohertrag\) \? j\.rohertrag : null, einheit: '€',/);
-  assert.match(ansichten, /unter: zahlDa\(j\.rohertrag\) \? \(zahlDa\(j\.marge\) \? 'Marge ' \+ H\.zahlFormat\(j\.marge, 1\) \+ ' %' : wann\) : 'Kosten fehlen',/);
-  assert.match(ansichten, /beiTipp: zuV\('rohertrag'\),/);
+  // Seit v49 steht der Rohertrag nicht mehr auf dem Start (er hat seine Wahl in den Zahlen): drei Zeilen statt vier
+  assert.doesNotMatch(ansichten, /jahrZeile\(\{ schluessel: 'rohertrag'/);
+  assert.doesNotMatch(ansichten, /h2-neben/, 'kein „Monat bisher“ mehr neben der Überschrift');
   // Ohne Herstellkosten: Flaschen und Umsatz pro Flasche
   assert.match(ansichten, /!\(mg && j\) \? jahrZeile\(\{ schluessel: 'proflasche', titel: 'Pro Flasche',/);
   // Der Vorjahreshinweis im Januar steht sichtbar da und im Namen des Knopfs (Codex v37)
   assert.match(ansichten, /\+ mitTrend\(pUmsatz\) \+ \(pUmsatz === null && vjHinweis \? ', ' \+ vjHinweis : ''\)/);
   assert.match(ansichten, /vorlesen: 'Umsatz ' \+ wann \+ ' ' \+ H\.euroFormat\(umsatz\) \+ mitTrend\(pUmsatz\)/);
-  // „Im Blick“: Bestand (öffnet das Lager) und Kunden (öffnet die Kunden) als Zeilen einer Liste
-  assert.match(ansichten, /blickZeile\(\{ schluessel: 'bestand', symbol: 'flasche', titel: 'Bestand', unter: lagerText, wert: H\.zahlFormat\(k\.gesamtbestand, 0\) \+ ' Fl\.',\s*beiTipp: \(\) => \{ S\.ansichtZeigen\('lager'\); S\.nachOben\('lager'\); \},/);
-  assert.match(ansichten, /blickZeile\(\{ schluessel: 'kunden', symbol: 'kunden', titel: 'Kunden', unter: teile\.join\(', '\) \|\| 'dieses Jahr', wert: H\.zahlFormat\(n, 0\),\s*beiTipp: \(\) => \{ S\.ansichtZeigen\('kunden'\); S\.nachOben\('kunden'\); \},/);
-  assert.match(ansichten, /return \[h\('h2', \{\}, h\('strong', \{ text: 'Im' \}\), ' Blick'\), h\('div', \{ class: 'karte liste-karte' \}, h\('ul', \{ class: 'liste', role: 'list' \}, zeilen\)\)\];/);
+  // Seit v49 gibt es „Im Blick“ nicht mehr (Mark: die App wirkt überladen): Bestand und Kunden stehen in ihren Reitern
+  assert.doesNotMatch(ansichten + css, /imBlick|blickZeile|blick-wert|li\.blick/);
+  // Bestell-Karte: Die Verlaufslinie steht seit v49 zugeklappt hinter „So rechnet die App“
+  assert.match(ansichten, /bestellRechenweg\(p, u, a\.heute, prognoseDiagramm\(p, a\.heute\)\) : null\);/);
+  assert.match(ansichten, /const liste = h\('div', \{ id: 'rechenweg-liste', class: 'klapp-inhalt' \}, diagramm, h\('dl', \{ class: 'rechenweg bestell-rechenweg' \}, zeilen\)\);/);
+  // „Zuletzt passiert“ zeigt drei Einträge (bis v48 fünf)
+  assert.match(ansichten, /const START_AKTIVITAET = 3;/);
+  assert.match(ansichten, /H\.aktivitaet\(u\.verkaufListe, Z\.verlauf \? Z\.verlauf\.eintraege : \[\], START_AKTIVITAET, auswertung\(\)\.heute\);/);
   // Der alte Aufbau ist weg: keine Jahr-Karte mit Kopf und Kacheln, keine Kennzahl-Karten, keine Kacheln für Bestand und Kunden
   assert.doesNotMatch(ansichten + css, /jahr-start|jahr-balken|kachel-tipp|kpi-raster|kpiKarte|\.kpi\b/);
   assert.doesNotMatch(ansichten, /function kennzahlen\(|function kennzahl\(|function verteilungMini\(|offenStart\(|rohertragHinweis|kundenHinweis|mitUmsatz|umsatzDazu/);
@@ -439,8 +443,14 @@ test('PWA: App im Ganzen geordnet (v36) – Wahl oben in den Verkäufen, je Them
   const dash = css.slice(css.indexOf('/* Dashboard (Blatt, seit v30)'), css.indexOf('/* Trends (Verkäufe, Kunden, Start)'));
   // Zahlen (bis v42 „Verkäufe“): oben die Wahl (Kennzahl, seit v43 mit Gewinn als vierter; Zeitraum; Kanal) …
   assert.match(ansichten, /umschalter\('Kennzahl', \[\['flaschen', 'Flaschen'\], \['umsatz', 'Umsatz'\]\]\.concat\(x\.mitKosten \? \[\['rohertrag', 'Rohertrag'\], \['gewinn', 'Gewinn'\]\] : \[\]\), v\.g, \(w\) => waehlen\(\{ diagramm: w \}\)\)/);
-  assert.match(ansichten, /wahlChips\('Zeitraum', 'jahr', x\.jahre\.map\(\(j\) => \[j, String\(j\)\]\)\.concat\(gewinn \? \[\] : \[\[null, 'Alle Jahre'\]\]\), x\.jahr, \(w\) => waehlen\(\{ verkaufJahr: w \}\)\)/);
-  assert.match(ansichten, /gewinn \? null : wahlChips\('Kanal', 'kanal', \[\['', 'Alle Kanäle'\]\]\.concat\(x\.kanaele\.map\(\(n\) => \[n, n\]\)\), x\.kanal, \(w\) => waehlen\(\{ verkaufKanal: w \}\)\)/);
+  assert.match(ansichten, /const jahrReihe = wahlChips\('Zeitraum', 'jahr', x\.jahre\.map\(\(j\) => \[j, String\(j\)\]\)\.concat\(gewinn \? \[\] : \[\[null, 'Alle Jahre'\]\]\), x\.jahr, \(w\) => waehlen\(\{ verkaufJahr: w \}\)\);/);
+  // Seit v49 keine eigene Chip-Reihe für die Kanäle: Kanal wählt man an seiner Zeile, der gewählte steht als Chip zum Abwählen bei den Jahren
+  assert.doesNotMatch(ansichten, /wahlChips\('Kanal'/);
+  assert.match(ansichten, /if \(!gewinn && x\.kanal\) \{\s*jahrReihe\.append\(h\('button', \{ type: 'button', class: 'chip chip-weg', 'aria-pressed': 'true', 'data-fokus': 'kanal:weg', 'aria-label': 'Kanal ' \+ x\.kanal \+ ' abwählen',/);
+  // Tastatur: nach dem Wählen steht der Fokus auf dem Chip zum Abwählen, nach dem Abwählen auf dem gewählten Jahr (Codex v49)
+  assert.match(ansichten, /const chip = tastatur \? document\.querySelector\('#verkaeufe-inhalt \.chip-weg'\) : null;\s*if \(chip\) chip\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(ansichten, /waehlen\(\{ verkaufKanal: '' \}\);\s*const jahr = tastatur \? ziel\.querySelector\('\.filter-chips \[aria-pressed="true"\]'\) : null;/);
+  assert.match(ansichten, /const c = reihe\.querySelector\('\.chip-weg'\) \|\| reihe\.querySelector\('\[aria-pressed="true"\]'\);/);
   // … und sie gilt für alles darunter: Karte mit Zahl und Jahreslinie, Monate, Aufteilung; am Ende die Themen als Zeilen
   assert.match(ansichten, /summeKarte\(v, waehlen\),\s*v\.g === 'rohertrag' \? gleichung\(x\.summe\) : null,\s*v\.jv \? \[h\('h2', \{ id: 'monate-anker' \}, h\('strong', \{ text: 'Pro' \}\), ' Monat'\), monateKarte\(v, waehlen\)\] : null,\s*aufteilung\(v, waehlen\),\s*\/\/ [^\n]*\n\s*zahlenAbschnitt\(\['ueberblick', 'vergleich', 'rohertrag', 'bestellungen', 'rekorde'\]\),/, 'der Gewinn hat seit v43 seine eigene Wahl');
   assert.match(ansichten, /H\.auswerten\(a\.zeilen, kosten, a\.heute, \{ kennzahl: gewinn \? 'rohertrag' : Z\.diagramm, jahr: jahr, kanal: kanal\(\),/);
@@ -452,7 +462,7 @@ test('PWA: App im Ganzen geordnet (v36) – Wahl oben in den Verkäufen, je Them
   assert.match(ansichten, /const IST_EURO = \{ umsatz: true, rohertrag: true, gewinn: true \};/);
   assert.match(ansichten, /function mitEinheit\(z, g\) \{\s*if \(!zahlDa\(z\)\) return '–';/);
   // Ein Tipp auf einen Kanal wählt ihn (und springt nach oben), ein Tipp auf einen Kunden öffnet sein Blatt, ein Jahr in der Liste wählt das Jahr
-  assert.match(ansichten, /\(\) => \{ waehlen\(\{ verkaufKanal: gr\.schluessel \}\); S\.nachOben\('verkaeufe'\); \}, 'Nur diesen Kanal zeigen'\)/);
+  assert.match(ansichten, /waehlen\(\{ verkaufKanal: gr\.schluessel \}\);\s*S\.nachOben\('verkaeufe'\);[\s\S]{0,260}\}, 'Nur diesen Kanal zeigen'\)/);
   assert.match(ansichten, /teilZeile\(gr, g, gr\.name, mitAnteil, \(\) => S\.kundeZeigen\(gr\.schluessel\), 'Details'\)/);
   assert.match(ansichten, /\(\) => waehlen\(\{ verkaufJahr: Number\(j\.schluessel\) \}\), 'Nur dieses Jahr zeigen'\)/);
   // Über den Jahreswechsel blättern wechselt die Wahl oben mit
@@ -469,9 +479,14 @@ test('PWA: App im Ganzen geordnet (v36) – Wahl oben in den Verkäufen, je Them
   assert.match(ansichten, /leerKarte\('Verkäufe noch nicht geladen',/);
   assert.doesNotMatch(ansichten, /function kanaeleTeil|function kanalListe|function summenZeile|function jahrKarte|Z\.zeitraum\b/);
   // Themen als Zeilen im passenden Reiter: Kunden in Kunden, Bestand und Abgänge im Lager; je Thema ein Blatt
-  assert.match(ansichten, /nachfassenKarte\(a\),\s*zahlenListe\(\['kunden'\]\),/);
+  // Kunden (seit v49): zuerst die Liste, „Kunden in Zahlen“ darunter; keine zweite Überschrift, Anzahl nur für Vorleser
+  assert.match(ansichten, /nachfassenKarte\(a\),\s*umschalten,/);
+  assert.match(ansichten, /const mehr = zahlenListe\(\['kunden'\]\);/);
+  assert.match(ansichten, /h\('div', \{ id: 'kunden-liste' \}\),\s*\/\/ [^\n]*\n\s*darunter\);/);
+  assert.doesNotMatch(ansichten, /h\('strong', \{ text: 'Alle' \}\), ' Kunden'\)/);
+  assert.match(ansichten, /h\('p', \{ class: 'nur-vorlesen', role: 'status', text: liste\.length \+/);
   assert.match(ansichten, /lagerListe\(Z\.daten\), zahlenListe\(\['bestand', 'abgaenge'\]\)\);/);
-  assert.match(ansichten, /h\('button', \{ type: 'button', class: 'zeilen-knopf', 'data-zahlen': id, onclick: \(\) => S\.zahlenZeigen\(id, jahr\) \},/);
+  assert.match(ansichten, /h\('button', \{ type: 'button', class: 'zeilen-knopf', 'data-zahlen': id, onclick: \(\) => S\.zahlenZeigen\(id, jahr\),/);
   assert.match(ansichten, /S\.zahlenZeigen = function \(id, jahr, zurueck\) \{\s*Z\.zahlenJahr = typeof jahr === 'number' \? jahr : undefined;\s*const inhalt = zahlenInhalt\(id\);\s*if \(inhalt\) S\.blattZeigen\(ZAHLEN_TITEL\[id\], inhalt, typeof zurueck === 'function' \? zurueck : \(\) => document\.querySelector\('#app \[data-zahlen="' \+ id \+ '"\]'\), true\);/);
   assert.doesNotMatch(ansichten + css, /dash-nav|dash-oben|dash-weiter|dashboardSeite\(|auswertenInhalt|dash-chips/, 'keine Seiten-Reihe mehr');
   // Vom Start aus beginnt die Wahl neu (ohne Kanal, laufendes Jahr bzw. Jahr des Monats), mit der angetippten Kennzahl
@@ -545,7 +560,7 @@ test('PWA: Neuaufbau v43 – Plus bleibt in der Mitte, Gewinn und Kosten als vie
   // Die Themen-Zeilen geben das Jahr an ihr Blatt weiter und zeigen die Kernzahl dieses Jahrs
   assert.match(ansichten, /function zahlenListe\(ids, jahr\) \{/);
   assert.match(ansichten, /function zahlenKern\(id, zd, a, wahlJahr\) \{/);
-  assert.match(ansichten, /text: zahlenKern\(id, zd, a, jahr\) \}\)\),/);
+  assert.match(ansichten, /'aria-label': ZAHLEN_TITEL\[id\] \+ '\. ' \+ zahlenKern\(id, zd, a, jahr\) \},/, 'Kernzahl seit v49 nur noch im Namen des Knopfs');
   assert.match(ansichten, /if \(typeof wahlJahr === 'number' && g && !g\.hinweis && g\.jahr !== wahlJahr\) return 'Für ' \+ wahlJahr \+ ' keine Kosten aus Lexware';/);
   // Blatt zu: Gibt es die auslösende Zeile nicht mehr oder liegt sie in einer stillgelegten Ansicht, geht der Fokus auf den Reiter (Codex v43)
   assert.match(kern, /v\.closest\('\[inert\]'\)\)\) v = S\.el\('reiter-' \+ S\.zustand\.ansicht\);/);
@@ -715,6 +730,40 @@ test('PWA: sichtbares Glas und Bewegung (v46, zurückhaltender seit v47) – Inh
   assert.match(css, /body:has\(dialog\[open\]\) \.licht i \{ animation-play-state: paused; \}/);
 });
 
+test('PWA: entschlackt (v49) – weniger auf einmal: Einzelheiten einen Tipp tiefer, keine Erklärtexte, nichts doppelt', () => {
+  const html = lies('docs/index.html');
+  const ansichten = lies('docs/ansichten.js');
+  // Zahlen: Karte der Auswahl ohne Erklärzeile und ohne „Vorjahr gesamt“, Kennzahlen ohne zweite Zeile; der Vergleich bleibt für Vorleser im Text
+  const summe = ansichten.slice(ansichten.indexOf('function summeKarte(v, waehlen) {'), ansichten.indexOf('// Monate: Balkenpaare Vorjahr'));
+  assert.ok(summe.length > 1500);
+  assert.doesNotMatch(summe, /trend-hinweis', text: vgText|legende-tipp|dash-klein/);
+  assert.match(summe, /h\('p', \{ class: 'nur-vorlesen', text: titel \+ ': ' \+ mitEinheit\(sum\[g\], g\) \+ \(vgText \? '\. ' \+ vgText : ''\) \+ '\.' \}\),/);
+  assert.match(summe, /dashKachel\('Bestellungen', H\.zahlFormat\(sum\.bestellungen, 0\), '', \[\]\),/);
+  // Pro Monat: Vergleich nur als Prozent, ohne Basiswert und ohne „Monat antippen“
+  assert.match(ansichten, /function vergleichZelle\(label, p\) \{/);
+  assert.doesNotMatch(ansichten, /vg-basis|Monat antippen/);
+  // Aufteilung ohne Kopfzeile und Fußnote
+  const auft = ansichten.slice(ansichten.indexOf('function aufteilung(v, waehlen) {'), ansichten.indexOf('S.ansichten.verkaeufe = function'));
+  assert.doesNotMatch(auft, /zeitraum-text|liste-fuss/);
+  // Lager: Titel „Lager“, Liste „Standorte“; Bestand-Karte mit einer Zeile statt Erklärtext; Jahresinventur vor dem Stichtag nur als Hinweis
+  assert.match(html, /<h1 class="titel"><strong>Lager<\/strong><\/h1>/);
+  assert.match(ansichten, /h\('h2', \{\}, h\('strong', \{ text: 'Standorte' \}\)\), lagerListe\(Z\.daten\), zahlenListe\(\['bestand', 'abgaenge'\]\)\);/);
+  assert.doesNotMatch(ansichten, /inventur-schritte|Promo, Eigenverbrauch und Bruch fehlen darin/);
+  assert.match(ansichten, /n && gezaehlt < n \? h\('p', \{ class: 'kachel-zusatz', text: gezaehlt \+ ' von ' \+ n \+ \(n === 1 \? ' Lager' : ' Lagern'\) \+ ' gezählt' \}\) : null,/);
+  assert.match(ansichten, /!datum && !erledigt \? null : h\('ul', \{ class: 'liste', role: 'list' \}, u\.lager\.map\(/);
+  // Verlauf: drei Einträge zuerst, der Hinweis auf ältere Zeilen nur, wenn alle gezeigt werden
+  assert.match(ansichten, /const VERLAUF_ANFANG = 3;/);
+  assert.match(ansichten, /if \(voll && \(alle \|\| liste\.length <= VERLAUF_ANFANG\)\) ziel\.append\(h\('p', \{ class: 'hinweis liste-fuss', text: 'Ältere Einträge stehen im Sheet \(Tab Lager-Log\)\.' \}\)\);/);
+  assert.doesNotMatch(ansichten, /Die letzten ' \+ zeigen\.length/);
+  // Abfüllungen nur noch im Blatt „Bestand in Zahlen“; in der Ansicht nur, wenn es das Blatt nicht gibt
+  assert.match(ansichten, /const zd = zahlenDaten\(\);\s*if \(zd && zahlenVorhanden\(zd\)\.bestand\) return;/);
+  assert.match(ansichten, /dashTitel\('Abfüllungen', 'übrig nach First in, First out'\)/);
+  // Keine Trennpunkte in den neuen Texten (Mark)
+  const neu = ansichten.slice(ansichten.indexOf('function offenHinweis() {'), ansichten.indexOf('// Offene Rechnungen aus Lexware (seit v41) ---'));
+  assert.ok(neu.length > 300);
+  assert.doesNotMatch(neu, /[·•]/);
+});
+
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {
   const sw = lies('docs/sw.js');
   const auf = lies('docs/aufgaben.js');
@@ -802,15 +851,18 @@ test('PWA: offene Rechnungen aus Lexware (v41) – Zeile auf dem Start, Zeile un
   const css = lies('docs/style.css');
   const ansichten = lies('docs/ansichten.js');
   const hilfen = lies('docs/hilfen.js');
-  // Start (seit v43 als Zeile in „Im Blick“) und Zahlen (Wahl Gewinn): nur wenn etwas offen ist; antippen öffnet das
+  // Start (seit v49 ein Hinweis, nur wenn etwas überfällig ist) und Zahlen (Wahl Gewinn: sobald etwas offen ist); antippen öffnet das
   // Blatt, danach zurück auf die Stelle, von der es kam
-  assert.match(ansichten, /if \(fd && \(fd\.offen > 0 \|\| fd\.ueberfaellig > 0\)\) \{/);
-  assert.match(ansichten, /blickZeile\(\{ schluessel: 'offen', symbol: 'rechnung', titel: 'Offene Rechnungen',/);
-  assert.match(ansichten, /wert: H\.summeFormat\(fd\.offen\), beiTipp: \(\) => S\.offeneZeigen\(\),/);
+  assert.match(ansichten, /function offenHinweis\(\) \{\s*const fd = forderungen\(\);\s*if \(!fd \|\| !\(fd\.ueberfaellig > 0\)\) return null;/);
+  assert.match(ansichten, /class: 'karte hinweis-karte', 'data-start': 'offen', onclick: \(\) => S\.offeneZeigen\(\),/);
+  assert.match(css, /\.hinweis-symbol\.warn \{ color: var\(--rot\); \}/);
   assert.match(ansichten, /if \(!fd \|\| !\(fd\.offen > 0 \|\| fd\.ueberfaellig > 0\)\) return null;/);
   assert.match(ansichten, /class: 'karte offen-karte', 'data-offen': 'zahlen', onclick: \(\) => S\.offeneZeigen\(\),/);
   assert.match(ansichten, /S\.blattZeigen\('Offene Rechnungen', \[/);
-  assert.match(ansichten, /\], \(\) => document\.querySelector\(Z\.ansicht === 'verkaeufe' \? '#app \[data-offen="zahlen"\]' : '#app \[data-start="offen"\]'\)\);/);
+  assert.match(ansichten, /\], \(\) => document\.querySelector\(Z\.ansicht === 'verkaeufe' \? '#app \[data-offen="zahlen"\]' : Z\.ansicht === 'kunden' \? '#app \[data-offen="kunden"\]' : '#app \[data-start="offen"\]'\)\);/);
+  // Seit v49 führt unter der Kundenliste immer eine Zeile zum Blatt, sobald etwas offen ist (auch ohne Verzug und ohne die Wahl „Gewinn“, Codex v49)
+  assert.match(ansichten, /function offenZeile\(\) \{\s*const fd = forderungen\(\);\s*if \(!fd \|\| !\(fd\.offen > 0 \|\| fd\.ueberfaellig > 0\)\) return null;/);
+  assert.match(ansichten, /if \(mehr && offen\) mehr\.querySelector\('ul'\)\.append\(offen\);/);
   // Kunden: Abschnitt im Kunden-Blatt vor den letzten Bestellungen, rotes „überfällig“ in der Liste
   assert.match(ansichten, /offenKunde\(schluessel\),\s*h\('p', \{ class: 'blatt-titel-klein', text: 'Letzte Bestellungen' \}\),/);
   assert.match(ansichten, /ueber \? h\('span', \{ class: 'badge badge-ueber', text: 'überfällig' \}\) : null/);

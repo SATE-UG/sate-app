@@ -188,7 +188,7 @@
    * „So kommt das Datum zustande“ (seit v24): Bestand heute → reicht bis etwa (mit Annahme) → minus Abfüllung und
    * Puffer → spätestens bestellen, darunter wann die neuen Flaschen da wären. Gleicher Aufbau wie der Rechenweg im Lager.
    */
-  function bestellRechenweg(p, u, heute) {
+  function bestellRechenweg(p, u, heute, diagramm) {
     const k = u.kennzahlen;
     // Zeile: Text | Wert, die Annahme klein und über die ganze Breite darunter
     const zeile = (dt, dd, notiz, summe) => h('div', { class: 'rw-zeile' + (summe ? ' rw-summe' : '') },
@@ -210,8 +210,9 @@
           : 'neue Flaschen dann ab ' + H.datumText(p.ankunft);
       zeilen.push(zeile('spätestens bestellen', H.datumText(p.spaetestensBestellen), ankunft, true));
     }
-    // Seit v26 zugeklappt: die Karte zeigt nur Termin und Linie, der Rechenweg steht einen Tipp entfernt
-    const liste = h('dl', { id: 'rechenweg-liste', class: 'rechenweg bestell-rechenweg klapp-inhalt' }, zeilen);
+    // Seit v26 zugeklappt, seit v49 samt der Verlaufslinie: Die Karte zeigt nur den Termin, Linie und Rechenweg stehen
+    // einen Tipp entfernt (Mark 2026-12-12: die App wirkt überladen)
+    const liste = h('div', { id: 'rechenweg-liste', class: 'klapp-inhalt' }, diagramm, h('dl', { class: 'rechenweg bestell-rechenweg' }, zeilen));
     liste.hidden = !Z.rechenwegOffen;
     return [h('button', {
       type: 'button', class: 'rw-knopf', 'aria-expanded': Z.rechenwegOffen ? 'true' : 'false', 'aria-controls': 'rechenweg-liste',
@@ -223,7 +224,7 @@
     }, h('span', { text: 'So rechnet die App' }), h('span', { class: 'chevron klapp-pfeil', 'aria-hidden': 'true' })), liste];
   }
 
-  /** Bestell-Karte (seit v24): Status, Termin groß mit „in … Tagen“, eine Prognose-Linie, darunter der Rechenweg (zugeklappt). */
+  /** Bestell-Karte (seit v24): Status, Termin groß mit „in … Tagen“; Prognose-Linie und Rechenweg zugeklappt dahinter (seit v49). */
   function bestellKarte(u, a) {
     const p = a.prognose;
     const st = H.bestellStufe(p ? p.status : null);
@@ -239,8 +240,7 @@
           ? [kopf('Nächste Bestellung'), h('p', { class: 'bestellung-datum', text: 'nicht in Sicht' }),
             h('p', { class: 'bestellung-frist', text: 'Bestand reicht über ' + H.monatFormat(p.reichtUeber, true) + ' hinaus' })]
           : [kopf(''), h('p', { class: 'bestellung-fehlt', text: 'Dafür fehlen Bestand oder Verkäufe der letzten Monate.' })],
-      prognoseDiagramm(p, a.heute),
-      p && (termin || p.leerAm || p.reichtUeber) ? bestellRechenweg(p, u, a.heute) : null);
+      p && (termin || p.leerAm || p.reichtUeber) ? bestellRechenweg(p, u, a.heute, prognoseDiagramm(p, a.heute)) : null);
   }
 
   /** Verkäufe öffnen, optional mit einem Monat (dann zur Karte „Pro Monat“ scrollen). */
@@ -309,7 +309,8 @@
 
   /**
    * „Dieses Jahr“ auf dem Start: Überschrift und die Zeilen. Gewinn (nur mit Kosten aus Lexware für das Jahr, seit v42
-   * vor dem Umsatz), Umsatz, Rohertrag mit Marge, Flaschen; ohne Herstellkosten der Umsatz pro Flasche. Jede Zeile
+   * vor dem Umsatz), Umsatz, Flaschen (der Rohertrag steht seit v49 nur noch in den Zahlen); ohne Herstellkosten der
+   * Umsatz pro Flasche. Jede Zeile
    * öffnet die Zahlen mit ihrer Kennzahl. Anfang Januar, solange im neuen Jahr noch nichts verkauft ist, das Jahr
    * davor (dasselbe Jahr wie in den Zahlen). Ohne Monate null.
    */
@@ -329,12 +330,10 @@
     const x = mg && a.zeilen ? H.auswerten(a.zeilen, mg.kostenJeZeile, a.heute, { kennzahl: 'rohertrag', jahr: jv.jahr, nach: 'kanal' }) : null;
     const passt = !!x && x.jahr === jv.jahr;
     const j = passt ? x.summe : laeuft && mg ? mg.jahr : null;
-    const pRoh = passt && x.vergleich ? x.vergleich.rohertrag : null;
     const umsatz = jv.bisher.umsatz;
     const li = laeuft ? jv.monate.findIndex((m) => m.laufend) : -1;
     const laufend = li >= 0 ? jv.monate[li] : null;
     const reihe = (feld) => jv.monate.map((m) => (m.dieses && zahlDa(m.dieses[feld]) ? m.dieses[feld] : null));
-    const rohReihe = passt ? jv.monate.map((m) => (m.dieses ? x.werte(m.monat).rohertrag : null)) : null;
     // Ohne Vergleich (Januar): stattdessen, was das Vorjahr insgesamt brachte; steht sichtbar da und im Namen des Knopfs (Codex v37)
     const vjHinweis = pUmsatz === null && laeuft && jv.vorjahrGesamt && jv.vorjahrGesamt.umsatz > 0 ? 'Vorjahr ' + H.euroFormat(jv.vorjahrGesamt.umsatz) : '';
     const trend = (p, sonst) => (p !== null ? trendChip({ prozent: p }, zumJahrDavor) : sonst);
@@ -358,12 +357,6 @@
         bild: funkenBalken(reihe('umsatz'), li), beiTipp: zuV('umsatz'),
         vorlesen: 'Umsatz ' + wann + ' ' + H.euroFormat(umsatz) + mitTrend(pUmsatz) + (pUmsatz === null && vjHinweis ? ', ' + vjHinweis : '') +
           (laufend && laufend.dieses ? ', ' + H.monatName(laufend.monat) + ' bisher ' + H.euroFormat(laufend.dieses.umsatz) : '') + '. Zahlen öffnen' }),
-      // Mit Herstellkosten immer der Rohertrag; fehlen sie nur für eine Abfüllung, steht ein Strich mit Hinweis da (Codex v37)
-      mg && j ? jahrZeile({ schluessel: 'rohertrag', titel: 'Rohertrag', zahl: zahlDa(j.rohertrag) ? j.rohertrag : null, einheit: '€',
-        minus: j.rohertrag < 0, unter: zahlDa(j.rohertrag) ? (zahlDa(j.marge) ? 'Marge ' + H.zahlFormat(j.marge, 1) + ' %' : wann) : 'Kosten fehlen',
-        bild: rohReihe && zahlDa(j.rohertrag) ? funkenBalken(rohReihe, li) : null, beiTipp: zuV('rohertrag'),
-        vorlesen: 'Rohertrag ' + wann + ' ' + (zahlDa(j.rohertrag) ? H.euroFormat(j.rohertrag) + (zahlDa(j.marge) ? ', Marge ' + H.zahlFormat(j.marge, 1) + ' Prozent' : '') + mitTrend(pRoh)
-          : 'unbekannt, Herstellkosten fehlen zum Teil') + '. Zahlen öffnen' }) : null,
       jahrZeile({ schluessel: 'flaschen', titel: 'Flaschen', zahl: jv.bisher.flaschen, unter: trend(pFlaschen, wann),
         bild: funkenBalken(reihe('flaschen'), li), beiTipp: zuV('flaschen'), vorlesen: flaschen(jv.bisher.flaschen) + ' ' + wann + mitTrend(pFlaschen) + '. Zahlen öffnen' }),
       // Ohne Herstellkosten gibt es weder Gewinn noch Rohertrag: dann der Umsatz pro Flasche
@@ -371,57 +364,25 @@
         einheit: '€', unter: 'Umsatz', beiTipp: zuV('umsatz'), vorlesen: 'Umsatz pro Flasche ' + cent(jv.bisher.flaschen > 0 ? umsatz / jv.bisher.flaschen : null) + ' Euro. Zahlen öffnen' }) : null,
     ].filter(Boolean);
     return [
-      h('div', { class: 'h2-zeile' }, laeuft ? ueberschrift('h2', 'Dieses', 'Jahr') : ueberschrift('h2', String(jv.jahr)),
-        laufend && laufend.dieses ? h('span', { class: 'h2-neben', text: H.monatName(laufend.monat) + ' bisher ' + H.euroFormat(laufend.dieses.umsatz) }) : null),
+      laeuft ? ueberschrift('h2', 'Dieses', 'Jahr') : ueberschrift('h2', String(jv.jahr)),
       h('div', { class: 'karte liste-karte' }, h('ul', { class: 'liste jahr-liste', role: 'list' }, zeilen)),
     ];
   }
 
-  /** Zeile der Liste „Im Blick“: Symbol, Name mit Zeile darunter, rechts die Zahl, Pfeil. Die ganze Zeile ist ein Knopf. */
-  function blickZeile(o) {
-    return h('li', { class: 'kunde-zeile blick' }, h('button', { type: 'button', class: 'zeilen-knopf', 'data-start': o.schluessel, onclick: o.beiTipp, 'aria-label': o.vorlesen },
-      h('span', { class: 'karte-symbol', 'aria-hidden': 'true' }, S.icon(o.symbol)),
-      h('span', { class: 'rang-name' }, h('span', { class: 'rang-titel', text: o.titel }), h('span', { class: 'rang-unter' + (o.unterKlasse ? ' ' + o.unterKlasse : ''), text: o.unter })),
-      h('span', { class: 'blick-wert', text: o.wert }),
-      h('span', { class: 'chevron klein', 'aria-hidden': 'true' })));
-  }
-
   /**
-   * „Im Blick“ auf dem Start (seit v43, vorher zwei Kacheln und eine Karte): Bestand (öffnet das Lager), Kunden dieses
-   * Jahr (öffnet die Kunden) und, nur wenn etwas offen ist, die offenen Rechnungen (öffnen ihr Blatt) als ruhige Liste.
+   * Überfällige Rechnungen auf dem Start (seit v49; vorher die Liste „Im Blick“ mit Bestand, Kunden und offenen
+   * Rechnungen, Bestand und Kunden haben ihre eigenen Reiter): nur wenn etwas überfällig ist, ein Hinweis wie bei der
+   * Jahresinventur. Er öffnet das Blatt mit allen offenen Rechnungen; ohne Verzug führt die Zeile unter der Kundenliste dorthin (offenZeile).
    */
-  function imBlick(u, a) {
-    const k = u.kennzahlen;
-    const proKiste = typeof k.flaschenProKiste === 'number' && k.flaschenProKiste > 0 ? k.flaschenProKiste : null;
-    const geschaetzt = k.gesamtQuelle !== 'inventur';
-    const gezaehlt = u.lager.filter((l) => l.bestand !== null).length;
-    const lagerText = u.lager.length && gezaehlt < u.lager.length ? gezaehlt + ' von ' + u.lager.length + ' Lagern gezählt' : (H.kistenKurz(k.gesamtbestand, proKiste, geschaetzt) || (geschaetzt ? 'geschätzt' : 'gezählt'));
-    const zeilen = [blickZeile({ schluessel: 'bestand', symbol: 'flasche', titel: 'Bestand', unter: lagerText, wert: H.zahlFormat(k.gesamtbestand, 0) + ' Fl.',
-      beiTipp: () => { S.ansichtZeigen('lager'); S.nachOben('lager'); }, vorlesen: 'Bestand ' + flaschen(k.gesamtbestand) + (geschaetzt ? ', geschätzt' : ', gezählt') + ', ' + lagerText + '. Lager öffnen' })];
-    // Kunden dieses Jahr, neue, „lange nichts bestellt“ (nur mit Verkaufszeilen)
-    if (a.zeilen && a.jv) {
-      const jahr = a.heute.slice(0, 4);
-      const z = H.zeitraumAuswerten(a.zeilen, jahr + '-01', a.heute.slice(0, 7));
-      const n = z.kunden.length;
-      const neu = z.kunden.filter((x) => x.erster >= jahr + '-01').length;
-      const lange = H.nachfassen(a.zeilen, a.heute).length;
-      if (n || lange) {
-        const teile = [n ? '' : 'noch keine Bestellung', neu && neu < n ? neu + (neu === 1 ? ' neuer' : ' neue') : '', lange ? lange + ' zum Nachfassen' : ''].filter(Boolean);
-        zeilen.push(blickZeile({ schluessel: 'kunden', symbol: 'kunden', titel: 'Kunden', unter: teile.join(', ') || 'dieses Jahr', wert: H.zahlFormat(n, 0),
-          beiTipp: () => { S.ansichtZeigen('kunden'); S.nachOben('kunden'); },
-          vorlesen: n + (n === 1 ? ' Kunde' : ' Kunden') + ' dieses Jahr' + (teile.length ? ', ' + teile.join(', ') : '') + '. Kunden öffnen' }));
-      }
-    }
-    // Offene Rechnungen aus Lexware (seit v41): nur wenn etwas offen oder überfällig ist
+  function offenHinweis() {
     const fd = forderungen();
-    if (fd && (fd.offen > 0 || fd.ueberfaellig > 0)) {
-      const ueber = fd.ueberfaellig > 0;
-      const anzahl = fd.anzahl + (fd.anzahl === 1 ? ' Rechnung' : ' Rechnungen');
-      zeilen.push(blickZeile({ schluessel: 'offen', symbol: 'rechnung', titel: 'Offene Rechnungen', unter: ueber ? 'davon überfällig ' + H.summeFormat(fd.ueberfaellig) : anzahl,
-        unterKlasse: ueber ? 'offen-ueber' : '', wert: H.summeFormat(fd.offen), beiTipp: () => S.offeneZeigen(),
-        vorlesen: 'Offen ' + H.summeFormat(fd.offen) + (ueber ? ', davon überfällig ' + H.summeFormat(fd.ueberfaellig) : ', ' + anzahl) + '. Offene Rechnungen öffnen' }));
-    }
-    return [h('h2', {}, h('strong', { text: 'Im' }), ' Blick'), h('div', { class: 'karte liste-karte' }, h('ul', { class: 'liste', role: 'list' }, zeilen))];
+    if (!fd || !(fd.ueberfaellig > 0)) return null;
+    return h('button', { type: 'button', class: 'karte hinweis-karte', 'data-start': 'offen', onclick: () => S.offeneZeigen(),
+      'aria-label': 'Rechnungen überfällig ' + H.summeFormat(fd.ueberfaellig) + ', offen insgesamt ' + H.summeFormat(fd.offen) + '. Offene Rechnungen öffnen' },
+    h('span', { class: 'hinweis-symbol warn', 'aria-hidden': 'true' }, S.icon('rechnung')),
+    h('span', { class: 'hinweis-text' }, h('strong', { text: 'Rechnungen überfällig' }),
+      h('span', { text: H.summeFormat(fd.ueberfaellig) + ' von ' + H.summeFormat(fd.offen) + ' offen.' })),
+    h('span', { class: 'chevron', 'aria-hidden': 'true' }));
   }
 
   /**
@@ -442,7 +403,7 @@
 
   // Offene Rechnungen aus Lexware (seit v41) -------------------------------------------------------------------
   // Mark, 2026-11-20: offene und überfällige Forderungen ganzheitlich in die Reiter, kein eigener Einstieg. Auf dem
-  // Start eine kleine Zeile „Offen“ unter Bestand und Kunden (nur wenn etwas offen ist), sie öffnet ein Blatt mit allen
+  // Start ein Hinweis (seit v49 nur, wenn etwas überfällig ist; vorher eine Zeile in „Im Blick“), er öffnet ein Blatt mit allen
   // offenen Rechnungen; bei den Kunden ein Abschnitt im Kunden-Blatt und ein dezenter Hinweis in der Liste. Ohne den Tab
   // Lexware-Rechnungen (`forderungen` null) bleibt alles wie vorher.
 
@@ -457,6 +418,20 @@
   S.forderungen = forderungen;
 
   /** Zeile „Offene Rechnungen“ in den Zahlen (Wahl Gewinn): Summe offen, darunter rot „davon überfällig“. Nur wenn etwas offen oder überfällig ist. */
+  /**
+   * Zeile „Offene Rechnungen“ unter der Kundenliste (seit v49): der feste Weg zum Blatt, sobald etwas offen ist. Auf dem
+   * Start steht nur noch Überfälliges, und die Karte in den Zahlen gibt es nur mit der Wahl „Gewinn“ (Codex v49).
+   */
+  function offenZeile() {
+    const fd = forderungen();
+    if (!fd || !(fd.offen > 0 || fd.ueberfaellig > 0)) return null;
+    return h('li', { class: 'kunde-zeile' }, h('button', { type: 'button', class: 'zeilen-knopf', 'data-offen': 'kunden', onclick: () => S.offeneZeigen(),
+      'aria-label': 'Offene Rechnungen ' + H.summeFormat(fd.offen) + (fd.ueberfaellig > 0 ? ', davon überfällig ' + H.summeFormat(fd.ueberfaellig) : '') + '. Öffnen' },
+    h('span', { class: 'rang-name' }, h('span', { class: 'rang-titel', text: 'Offene Rechnungen' })),
+    h('span', { class: 'rang-flaschen', text: H.summeFormat(fd.offen) }),
+    h('span', { class: 'chevron klein', 'aria-hidden': 'true' })));
+  }
+
   function offenKarte() {
     const fd = forderungen();
     if (!fd || !(fd.offen > 0 || fd.ueberfaellig > 0)) return null;
@@ -511,7 +486,7 @@
       gruppe('Überfällig', ueber),
       gruppe('Noch offen', rest),
       h('p', { class: 'hinweis offen-fuss', text: 'Aus Lexware, einmal am Tag aktualisiert. Offene Gutschriften sind abgezogen.' }),
-    ], () => document.querySelector(Z.ansicht === 'verkaeufe' ? '#app [data-offen="zahlen"]' : '#app [data-start="offen"]'));
+    ], () => document.querySelector(Z.ansicht === 'verkaeufe' ? '#app [data-offen="zahlen"]' : Z.ansicht === 'kunden' ? '#app [data-offen="kunden"]' : '#app [data-start="offen"]'));
   };
 
   /** Eine Zeile „Zuletzt passiert“: Rechnung (Kunde, Flaschen) oder Buchung (Art, Lager, wer). */
@@ -538,13 +513,15 @@
   }
   S.aktivRechts = aktivRechts;
 
-  /** „Zuletzt passiert“ auf dem Start: die letzten fünf Rechnungen und Buchungen (lädt den Verlauf mit). */
+  const START_AKTIVITAET = 3;
+
+  /** „Zuletzt passiert“ auf dem Start: die letzten drei Rechnungen und Buchungen (bis v48 fünf; lädt den Verlauf mit). */
   S.aktivitaetZeigen = function () {
     const ziel = S.el('aktivitaet-inhalt');
     if (!ziel) return;
     const u = Z.daten;
     if (!u) return ziel.replaceChildren();
-    const liste = H.aktivitaet(u.verkaufListe, Z.verlauf ? Z.verlauf.eintraege : [], 5, auswertung().heute);
+    const liste = H.aktivitaet(u.verkaufListe, Z.verlauf ? Z.verlauf.eintraege : [], START_AKTIVITAET, auswertung().heute);
     S.fuellen(ziel,
       h('div', { class: 'h2-zeile' }, ueberschrift('h2', 'Zuletzt', 'passiert'),
         h('button', { type: 'button', class: 'text-link h2-link', text: 'Alle Buchungen', onclick: () => { S.ansichtZeigen('lager'); S.verlaufZeigenOben(); } })),
@@ -563,13 +540,14 @@
     const a = auswertung();
     const hw = H.hinweiseOrdnen(u.hinweise);
     // Seit v43: die eigenen Aufgaben und das Team (aufgaben.js; nur mit dem Tab „Aufgaben“), Bestell-Karte,
-    // (Jahresinventur), „Dieses Jahr“ als Zeilen, „Im Blick“ als Liste, dann „Zuletzt passiert“
+    // (Jahresinventur), „Dieses Jahr“ als Zeilen, dann „Zuletzt passiert“. Seit v49 entschlackt (Mark: überladen):
+    // keine Liste „Im Blick“ mehr, überfällige Rechnungen als Hinweis, drei statt fünf Einträge in „Zuletzt passiert“
     S.fuellen(ziel,
       typeof S.aufgabenStart === 'function' ? S.aufgabenStart() : null,
       bestellKarte(u, a),
       inventurHinweis(u, a.heute),
+      offenHinweis(),
       jahrStart(a),
-      imBlick(u, a),
       h('div', { id: 'aktivitaet-inhalt' }),
       // Übrige Hinweise aus dem Sheet (z. B. unlesbare Zeilen) klein und dezent am Ende
       hw.andere.length
@@ -1514,8 +1492,9 @@
   }
 
   /**
-   * Zeilen zu den Themen `ids` (nur die, die es mit dem gezeigten Stand gibt): Titel, darunter klein die Kernzahl,
-   * rechts der Pfeil. Ein Tipp öffnet das Blatt zum Thema. Ohne Daten oder Themen null.
+   * Zeilen zu den Themen `ids` (nur die, die es mit dem gezeigten Stand gibt): Titel und Pfeil (bis v48 stand darunter
+   * klein die Kernzahl; sie steht jetzt nur noch im Namen des Knopfs für Vorleser). Ein Tipp öffnet das Blatt zum Thema.
+   * Ohne Daten oder Themen null.
    */
   function zahlenListe(ids, jahr) {
     const zd = zahlenDaten();
@@ -1523,8 +1502,9 @@
     if (!zd || !a) return null;
     const da = zahlenVorhanden(zd);
     const zeilen = ids.filter((id) => da[id]).map((id) => h('li', { class: 'kunde-zeile' },
-      h('button', { type: 'button', class: 'zeilen-knopf', 'data-zahlen': id, onclick: () => S.zahlenZeigen(id, jahr) },
-        h('span', { class: 'rang-name' }, h('span', { class: 'rang-titel', text: ZAHLEN_TITEL[id] }), h('span', { class: 'rang-unter', text: zahlenKern(id, zd, a, jahr) })),
+      h('button', { type: 'button', class: 'zeilen-knopf', 'data-zahlen': id, onclick: () => S.zahlenZeigen(id, jahr),
+        'aria-label': ZAHLEN_TITEL[id] + '. ' + zahlenKern(id, zd, a, jahr) },
+      h('span', { class: 'rang-name' }, h('span', { class: 'rang-titel', text: ZAHLEN_TITEL[id] })),
         h('span', { class: 'chevron klein', 'aria-hidden': 'true' }))));
     return zeilen.length ? h('div', { class: 'karte liste-karte zahlen-liste' }, h('ul', { class: 'liste', role: 'list' }, zeilen)) : null;
   }
@@ -1872,8 +1852,6 @@
     const zeit = x.jahr === null ? 'seit ' + H.monatFormat(x.erster) + ' ' + x.erster.slice(0, 4) : laeuft ? monateVonBis(x.jahr + '-01', jetzt) : 'Jan – Dez';
     const cent = (z) => (zahlDa(z) ? H.zahlFormat(z, 2) + ' €' : '–');
     const marge = (z) => (zahlDa(z) ? H.zahlFormat(z, 1) + ' %' : '–');
-    const klein = (text) => h('p', { class: 'dash-klein', text: text });
-    const proKiste = Z.daten && Z.daten.kennzahlen.flaschenProKiste > 0 ? Z.daten.kennzahlen.flaschenProKiste : 24;
     // Vergleich: nur wenn es das Jahr davor in den Daten gibt; das laufende Jahr über seine vollen Monate
     const vg = jv && v.davor ? jv.vergleich : null;
     const p = x.vergleich ? x.vergleich[g] : null;
@@ -1882,16 +1860,15 @@
     const trend = [
       g === 'rohertrag' && zahlDa(sum.marge) ? h('span', { class: 'aw-marge', text: 'Marge ' + marge(sum.marge) + (zahlDa(sum.rohProFlasche) ? ', ' + cent(sum.rohProFlasche) + ' je Flasche' : '') }) : null,
       p === null ? null : trendChip({ prozent: p }, 'zu ' + (x.jahr - 1)),
-      vgText ? h('span', { class: 'trend-hinweis', text: vgText }) : null,
       laeuft && v.davor && !vg ? h('span', { class: 'trend-hinweis', text: 'Der Vergleich mit dem Vorjahr startet, sobald der erste Monat vorbei ist.' }) : null,
     ].filter(Boolean);
+    // Seit v49 nur die Zahlen (bis v48 stand unter jeder eine zweite Zeile: je Flasche, Marge, Kunden): Die stehen in „Mehr Zahlen“
     const kacheln = [
-      g !== 'flaschen' ? dashKachel('Flaschen', H.zahlFormat(sum.flaschen, 0), '', [klein(g === 'umsatz' ? cent(sum.proFlasche) + ' je Fl.' : H.zahlFormat(sum.flaschen / proKiste, 0) + ' Kisten')]) : null,
-      g !== 'umsatz' ? dashKachel('Umsatz', mitEinheit(sum.umsatz, 'umsatz'), '', [klein(cent(sum.proFlasche) + ' je Fl.')]) : null,
-      x.mitKosten && g !== 'rohertrag' ? dashKachel('Rohertrag', mitEinheit(sum.rohertrag, 'rohertrag'), '', [klein('Marge ' + marge(sum.marge))]) : null,
-      dashKachel('Bestellungen', H.zahlFormat(sum.bestellungen, 0), '', [klein(H.zahlFormat(sum.kunden, 0) + (sum.kunden === 1 ? ' Kunde' : ' Kunden'))]),
+      g !== 'flaschen' ? dashKachel('Flaschen', H.zahlFormat(sum.flaschen, 0), '', []) : null,
+      g !== 'umsatz' ? dashKachel('Umsatz', mitEinheit(sum.umsatz, 'umsatz'), '', []) : null,
+      x.mitKosten && g !== 'rohertrag' ? dashKachel('Rohertrag', mitEinheit(sum.rohertrag, 'rohertrag'), '', []) : null,
+      dashKachel('Bestellungen', H.zahlFormat(sum.bestellungen, 0), '', []),
     ].filter(Boolean);
-    const vjGesamt = jv && v.davor && laeuft && jv.vorjahrGesamt && zahlDa(jv.vorjahrGesamt[g]) ? jv.vorjahrGesamt[g] : null;
     return h('section', { class: 'karte jahr-karte', 'aria-label': titel },
       h('p', { class: 'kachel-label label-zeile' }, h('span', { text: titel }), h('span', { class: 'label-rechts', text: zeit })),
       grosseZahl('info-wert', sum[g], g, 'zahlen-held'),
@@ -1901,8 +1878,7 @@
         animieren(kumulDiagramm(jv, g), 'kumul|' + g + '|' + x.jahr + '|' + x.kanal),
         h('div', { class: 'legende' },
           h('span', {}, h('span', { class: 'zeichen zeichen-linie', 'aria-hidden': 'true' }), String(x.jahr)),
-          v.davor ? h('span', {}, h('span', { class: 'zeichen zeichen-linie-vorjahr', 'aria-hidden': 'true' }), String(x.jahr - 1)) : null,
-          vjGesamt !== null ? h('span', { class: 'legende-tipp', text: (x.jahr - 1) + ' gesamt ' + H.zahlFormat(vjGesamt, 0) + (IST_EURO[g] ? ' €' : '') }) : null),
+          v.davor ? h('span', {}, h('span', { class: 'zeichen zeichen-linie-vorjahr', 'aria-hidden': 'true' }), String(x.jahr - 1)) : null),
       ] : v.jahre.length ? h('ul', { class: 'liste rangliste jahre-liste', role: 'list', 'aria-label': KENNZAHL_NAME[g] + ' je Jahr' },
         v.jahre.map((j) => teilZeile(j, g, j.name, false, () => waehlen({ verkaufJahr: Number(j.schluessel) }), 'Nur dieses Jahr zeigen'))) : null,
       h('div', { class: 'dash-kacheln aw-kacheln' + (kacheln.length === 2 ? ' zwei' : '') }, kacheln));
@@ -1933,12 +1909,11 @@
   }
 
   /** Vergleichs-Zelle: kleines Label, Prozent farbig, darunter der Vergleichswert. */
-  function vergleichZelle(label, p, wert, g) {
+  function vergleichZelle(label, p) {
     const r = H.richtung(p);
     return h('div', { class: 'vg-zelle' },
       h('span', { class: 'vg-label', text: label }),
-      h('span', { class: 'vg-wert trend-' + r, text: H.prozentText(p) }),
-      h('span', { class: 'vg-basis', text: mitEinheit(wert, g) }));
+      h('span', { class: 'vg-wert trend-' + r, text: H.prozentText(p) }));
   }
 
   function monatInfo(info, v, mj, i) {
@@ -1950,8 +1925,8 @@
     if (m.dieses && !m.laufend) {
       const pj = m.vorjahr ? H.veraenderung(m.dieses[g], m.vorjahr[g]) : null;
       const pm = vorMonat ? H.veraenderung(m.dieses[g], vorMonat[g]) : null;
-      if (pj !== null) zellen.push(vergleichZelle('zum Vorjahresmonat', pj, m.vorjahr[g], g));
-      if (pm !== null) zellen.push(vergleichZelle('zum Vormonat', pm, vorMonat[g], g));
+      if (pj !== null) zellen.push(vergleichZelle('zum Vorjahresmonat', pj));
+      if (pm !== null) zellen.push(vergleichZelle('zum Vormonat', pm));
       vorjahrInZelle = pj !== null;
     }
     // Unter der großen Zahl: eine zweite Größe (beim Rohertrag die Marge); der Vorjahreswert nur, wenn ihn keine Kachel schon zeigt
@@ -2077,8 +2052,7 @@
         animieren(svg, 'monate|' + g + '|' + mj.haupt + '|' + x.kanal),
         h('div', { class: 'legende' },
           h('span', {}, h('span', { class: 'zeichen zeichen-dieses', 'aria-hidden': 'true' }), mj.haupt),
-          v.davor ? h('span', {}, h('span', { class: 'zeichen zeichen-vorjahr', 'aria-hidden': 'true' }), mj.vergleich) : null,
-          h('span', { class: 'legende-tipp', text: 'Monat antippen' }))),
+          v.davor ? h('span', {}, h('span', { class: 'zeichen zeichen-vorjahr', 'aria-hidden': 'true' }), mj.vergleich) : null)),
     ];
   }
 
@@ -2178,13 +2152,17 @@
     const mitAnteil = !x.vergleich; // ohne Vergleich zum Jahr davor (alle Jahre, erstes Jahr) steht der Anteil da
     const zeile = (gr) => (kunden
       ? teilZeile(gr, g, gr.name, mitAnteil, () => S.kundeZeigen(gr.schluessel), 'Details')
-      : teilZeile(gr, g, gr.name, mitAnteil, () => { waehlen({ verkaufKanal: gr.schluessel }); S.nachOben('verkaeufe'); }, 'Nur diesen Kanal zeigen'));
-    const was = KENNZAHL_NAME[g] + ' ' + (x.jahr === null ? 'seit dem Start' : x.jahr);
+      : teilZeile(gr, g, gr.name, mitAnteil, (ev) => {
+        // Wer mit der Tastatur unterwegs ist, steht danach auf dem Chip, mit dem sich der Kanal wieder abwählen lässt (Codex v49)
+        const tastatur = !!(ev && ev.currentTarget && ev.currentTarget.matches(':focus-visible'));
+        waehlen({ verkaufKanal: gr.schluessel });
+        S.nachOben('verkaeufe');
+        const chip = tastatur ? document.querySelector('#verkaeufe-inhalt .chip-weg') : null;
+        if (chip) chip.focus({ preventScroll: true });
+      }, 'Nur diesen Kanal zeigen'));
     return [
       x.kanal ? h('h2', {}, h('strong', { text: 'Kunden' }), ' im Kanal ' + x.kanal) : h('h2', {}, h('strong', { text: 'Kanäle' }), ' und Kunden'),
       x.kanal ? null : umschalter('Aufteilung', [['kanal', 'Kanäle'], ['kunde', 'Kunden']], x.nach, (w) => waehlen({ verkaufNach: w })),
-      h('p', { class: 'zeitraum-text zeile' }, h('span', { text: was }),
-        h('span', { text: x.gruppen.length + (kunden ? (x.gruppen.length === 1 ? ' Kunde' : ' Kunden') : (x.gruppen.length === 1 ? ' Kanal' : ' Kanäle')) })),
       x.gruppen.length
         ? h('div', { class: 'karte liste-karte' }, h('ul', { class: 'liste rangliste', role: 'list' }, zeigen.map(zeile)))
         : h('div', { class: 'karte' }, h('p', { class: 'leer', text: 'Keine Verkäufe für diese Auswahl.' })),
@@ -2199,8 +2177,6 @@
             if (erste) erste.focus({ preventScroll: true });
           } })
         : null,
-      h('p', { class: 'hinweis liste-fuss', text: (x.vergleich ? 'Prozent: Veränderung zu ' + x.vergleich.jahr + (x.vergleich.bis ? ', ' + monateVonBis(x.jahr + '-01', x.vergleich.bis) + ' (volle Monate).' : '.')
-        : 'Prozent: Anteil an der Auswahl.') + (g === 'rohertrag' ? ' Rohertrag ist Umsatz minus Herstellkosten.' : '') }),
     ];
   }
 
@@ -2230,11 +2206,23 @@
     const links = reihen().map((e) => e.scrollLeft);
     const fehlt = v.g === 'rohertrag' && zahlenDaten().mehr.marge.fehlt.length ? zahlenDaten().mehr.marge.fehlt : null;
     const gewinn = v.g === 'gewinn';
+    // Seit v49 keine eigene Chip-Reihe für die Kanäle mehr (eine Reihe Bedienelemente weniger): Einen Kanal wählt man
+    // unten durch Tipp auf seine Zeile; der gewählte steht dann als Chip mit Kreuz neben den Jahren und lässt sich dort abwählen
+    const jahrReihe = wahlChips('Zeitraum', 'jahr', x.jahre.map((j) => [j, String(j)]).concat(gewinn ? [] : [[null, 'Alle Jahre']]), x.jahr, (w) => waehlen({ verkaufJahr: w }));
+    if (!gewinn && x.kanal) {
+      jahrReihe.append(h('button', { type: 'button', class: 'chip chip-weg', 'aria-pressed': 'true', 'data-fokus': 'kanal:weg', 'aria-label': 'Kanal ' + x.kanal + ' abwählen',
+        onclick: (ev) => {
+          // Der Chip verschwindet: Mit der Tastatur geht der Fokus auf das gewählte Jahr daneben (Codex v49)
+          const tastatur = ev.currentTarget.matches(':focus-visible');
+          waehlen({ verkaufKanal: '' });
+          const jahr = tastatur ? ziel.querySelector('.filter-chips [aria-pressed="true"]') : null;
+          if (jahr) jahr.focus({ preventScroll: true });
+        } }, h('span', { text: x.kanal }), S.icon('zu')));
+    }
     S.fuellen(ziel,
       // Von der Flasche bis zum Gewinn: Rohertrag und Gewinn gibt es nur mit Herstellkosten
       umschalter('Kennzahl', [['flaschen', 'Flaschen'], ['umsatz', 'Umsatz']].concat(x.mitKosten ? [['rohertrag', 'Rohertrag'], ['gewinn', 'Gewinn']] : []), v.g, (w) => waehlen({ diagramm: w })),
-      wahlChips('Zeitraum', 'jahr', x.jahre.map((j) => [j, String(j)]).concat(gewinn ? [] : [[null, 'Alle Jahre']]), x.jahr, (w) => waehlen({ verkaufJahr: w })),
-      gewinn ? null : wahlChips('Kanal', 'kanal', [['', 'Alle Kanäle']].concat(x.kanaele.map((n) => [n, n])), x.kanal, (w) => waehlen({ verkaufKanal: w })),
+      jahrReihe,
       gewinn ? gewinnTeile(x) : [
         fehlt ? h('p', { class: 'notiz' }, S.icon('info', 'notiz-icon'), h('span', { text: 'Für ' + fehlt.join(', ') + ' fehlen die Herstellkosten (Tab Abfüllungen). Wo daraus verkauft wurde, steht ein Strich.' })) : null,
         summeKarte(v, waehlen),
@@ -2247,7 +2235,7 @@
     reihen().forEach((e, i) => { if (i < links.length) e.scrollLeft = links[i]; });
     // Der gewählte Chip steht in seiner Reihe ganz im Blick
     reihen().forEach((reihe) => {
-      const c = reihe.querySelector('[aria-pressed="true"]');
+      const c = reihe.querySelector('.chip-weg') || reihe.querySelector('[aria-pressed="true"]'); // der Chip zum Abwählen zuerst
       if (!c) return;
       const l = c.offsetLeft - reihe.offsetLeft;
       if (l - 24 < reihe.scrollLeft) reihe.scrollLeft = l - 24;
@@ -2331,7 +2319,8 @@
     const alle = !!Z.alleKunden || !!suche;
     const zeigen = alle ? liste : liste.slice(0, KUNDEN_ANFANG);
     S.fuellen(ziel,
-      h('p', { class: 'zeitraum-text zeile', role: 'status' }, h('span', { text: liste.length + (liste.length === 1 ? ' Kunde' : ' Kunden') }), h('span', { text: flaschen(summe) })),
+      // Anzahl und Summe nur noch für Vorleser (seit v49; die Liste zeigt es selbst)
+      h('p', { class: 'nur-vorlesen', role: 'status', text: liste.length + (liste.length === 1 ? ' Kunde' : ' Kunden') + ', ' + flaschen(summe) }),
       liste.length
         ? h('div', { class: 'karte liste-karte' }, h('ul', { class: 'liste rangliste', role: 'list' }, zeigen.map((k) => {
           const l = d.letzte[k.schluessel];
@@ -2359,8 +2348,7 @@
       !alle && liste.length > KUNDEN_ANFANG
         ? h('button', { type: 'button', class: 'knopf mehr-knopf', text: 'Alle ' + liste.length + ' Kunden zeigen',
           onclick: () => { Z.alleKunden = true; kundenListeZeigen(a, d); } })
-        : null,
-      d.vorher ? h('p', { class: 'hinweis liste-fuss', text: 'Prozent: ' + d.gr.vgl.text + ' (volle Monate).' }) : null);
+        : null);
   }
 
   S.ansichten.kunden = function () {
@@ -2402,17 +2390,21 @@
           const neu = Array.from(document.querySelectorAll('#kunden-inhalt .filter-chips .chip')).find((x) => x.getAttribute('data-kanal') === k);
           if (neu) neu.focus({ preventScroll: true });
         } })));
+    const mehr = zahlenListe(['kunden']);
+    const offen = offenZeile();
+    if (mehr && offen) mehr.querySelector('ul').append(offen);
+    const darunter = mehr || (offen ? h('div', { class: 'karte liste-karte zahlen-liste' }, h('ul', { class: 'liste', role: 'list' }, offen)) : null);
     S.fuellen(ziel,
       nachfassenKarte(a),
-      zahlenListe(['kunden']),
-      h('h2', {}, h('strong', { text: 'Alle' }), ' Kunden'),
       umschalten,
       h('div', { class: 'such-zeile' }, h('div', { class: 'such-feld' }, S.icon('lupe', 'such-icon'), suche, leer),
         h('label', { class: 'nur-vorlesen', for: 'kunden-sortierung', text: 'Sortieren nach' }),
         h('select', { id: 'kunden-sortierung', class: 'sortierung', onchange: (ev) => { Z.kundenSortierung = ev.currentTarget.value; kundenListeZeigen(a, d); } },
           [['menge', 'Meiste Flaschen'], ['zuletzt', 'Zuletzt bestellt'], ['name', 'A–Z']].map(([w, t]) => h('option', { value: w, text: t })))),
       chips,
-      h('div', { id: 'kunden-liste' }));
+      h('div', { id: 'kunden-liste' }),
+      // Seit v49 unter der Liste statt darüber: zuerst die Kunden, die Zahlen dazu und die offenen Rechnungen einen Tipp tiefer
+      darunter);
     S.el('kunden-sortierung').value = Z.kundenSortierung || 'menge';
     kundenListeZeigen(a, d);
     S.bewegung(ziel);
@@ -2612,27 +2604,17 @@
         h('span', { class: 'vt-wert', text: ' ' + H.zahlFormat((l.bestand / summe) * 100, 0) + ' %' })))));
   }
 
-  /** Karte „Bestand gesamt“: Zahl, ob geschätzt oder gezählt, wie viele Lager gezählt sind, Verteilung. */
+  /** Karte „Bestand gesamt“: Zahl, ob geschätzt oder gezählt, wie viele Lager gezählt sind (eine Zeile), Verteilung. Der Rechenweg steht seit v49 nur noch im Blatt „Bestand in Zahlen“. */
   function gesamtKarte(u) {
     const k = u.kennzahlen;
     const geschaetzt = k.gesamtQuelle !== 'inventur';
     const n = u.lager.length;
     const gezaehlt = u.lager.filter((l) => l.bestand !== null).length;
-    const zahl = (x) => typeof x === 'number' && isFinite(x);
-    const formel = geschaetzt && zahl(k.abgefuellt) && zahl(k.verkauft) && zahl(k.bestandRechnerisch) &&
-      Math.abs(k.abgefuellt - k.verkauft - k.bestandRechnerisch) < 1;
     return h('section', { class: 'karte gesamt-karte', 'aria-label': 'Bestand gesamt' },
       h('div', { class: 'karte-kopf' }, h('p', { class: 'kachel-label', text: 'Bestand gesamt' }),
         h('span', { class: 'badge' + (geschaetzt ? '' : ' badge-gut'), text: geschaetzt ? 'geschätzt' : 'gezählt' })),
       grosseZahl('info-wert', k.gesamtbestand, 'flaschen', 'lager-held'),
-      formel
-        ? h('p', { class: 'kachel-zusatz', text: 'Abgefüllt ' + H.zahlFormat(k.abgefuellt, 0) + ' minus verkauft ' + H.zahlFormat(k.verkauft, 0) +
-          '. Promo, Eigenverbrauch und Bruch fehlen darin, den echten Bestand zeigt die Inventur.' })
-        : geschaetzt ? h('p', { class: 'kachel-zusatz', text: 'Aus Abfüllungen minus Verkäufe. Den echten Bestand zeigt die Inventur.' }) : null,
-      n ? h('div', { class: 'inventur-stand' },
-        h('div', { class: 'inventur-schritte', 'aria-hidden': 'true' }, u.lager.map((l) => h('span', { class: 'schritt-punkt' + (l.bestand !== null ? ' fertig' : '') }))),
-        h('p', { class: 'kachel-zusatz', text: gezaehlt + ' von ' + n + (n === 1 ? ' Lager' : ' Lagern') + ' gezählt' +
-          (gezaehlt === n ? ', der Bestand ist echt.' : '.') })) : null,
+      n && gezaehlt < n ? h('p', { class: 'kachel-zusatz', text: gezaehlt + ' von ' + n + (n === 1 ? ' Lager' : ' Lagern') + ' gezählt' }) : null,
       verteilung(u.lager));
   }
 
@@ -2652,8 +2634,9 @@
         h('span', { class: 'badge' + (erledigt === u.lager.length ? ' badge-gut' : ''), text: erledigt + ' von ' + u.lager.length })),
       h('p', { class: 'kachel-zusatz', text: erledigt === u.lager.length
         ? 'Alle Lager sind gezählt. Danke! Der Bestand für den Jahresabschluss steht.'
-        : 'Jedes Lager zählen und als Inventur mit Datum 31.12.' + jahr + ' eintragen' + (datum ? '' : ' (geht ab dem 31.12.)') + '.' }),
-      h('ul', { class: 'liste', role: 'list' }, u.lager.map((l) => h('li', { class: 'offen-zeile' },
+        : datum ? 'Jedes Lager zählen und als Inventur mit Datum 31.12.' + jahr + ' eintragen.' : 'Ab dem 31.12. jedes Lager zählen und als Inventur eintragen.' }),
+      // Vor dem Stichtag nur der Hinweis (seit v49): Die Liste mit drei gesperrten Knöpfen kam erst, wenn man etwas tun kann
+      !datum && !erledigt ? null : h('ul', { class: 'liste', role: 'list' }, u.lager.map((l) => h('li', { class: 'offen-zeile' },
         h('span', { class: 'zeile-name' }, h('span', { class: 'haken' + (fertig(l) ? ' fertig' : ''), 'aria-hidden': 'true', text: fertig(l) ? '✓' : '' }),
           l.standort, fertig(l) ? h('span', { class: 'nur-vorlesen', text: ': gezählt' }) : null),
         fertig(l)
@@ -2663,9 +2646,14 @@
             onclick: () => inventurStarten(l.standort, datum) })))));
   }
 
-  /** Abfüllungen (Tab Abfüllungen), neueste zuerst, darunter die Summe. */
+  /**
+   * Abfüllungen (Tab Abfüllungen), neueste zuerst, darunter die Summe. Seit v49 nur noch, wenn es das Blatt „Bestand in
+   * Zahlen“ nicht gibt: Dort stehen die Abfüllungen ohnehin (mit Kosten und Rest), in der Ansicht waren sie doppelt.
+   */
   function abfuellungenZeigen() {
     const ziel = leeren('abfuellungen-inhalt');
+    const zd = zahlenDaten();
+    if (zd && zahlenVorhanden(zd).bestand) return;
     const u = Z.daten;
     const liste = u && Array.isArray(u.abfuellungen) ? u.abfuellungen.filter((a) => a && typeof a.flaschen === 'number' && isFinite(a.flaschen)) : [];
     if (!liste.length) return;
@@ -2679,7 +2667,7 @@
       h('p', { class: 'hinweis liste-fuss', text: 'Zusammen ' + flaschen(summe) + ' abgefüllt.' }));
   }
 
-  const VERLAUF_ANFANG = 10;
+  const VERLAUF_ANFANG = 3; // bis v48 zehn: Der Verlauf soll die Ansicht nicht füllen, „Alle zeigen“ steht darunter
   const VERLAUF_SERVER_MAX = 30; // so viele Zeilen schickt die Aktion `verlauf` höchstens (api/src/Konfig.js VERLAUF_ANZAHL)
 
   /** Eine Zeile im Verlauf in Worten, z. B. „48 Flaschen: Lager Süd → Lager Nord“. */
@@ -2745,8 +2733,7 @@
         text: alle ? 'Weniger zeigen' : 'Alle ' + liste.length + ' Einträge zeigen', onclick: () => { Z.verlaufAlle = !alle; verlaufZeigen(); } }));
     }
     const voll = v.eintraege.length >= VERLAUF_SERVER_MAX; // dann gibt es vermutlich ältere Zeilen
-    ziel.append(h('p', { class: 'hinweis liste-fuss', text: (zeigen.length === 1 ? 'Der letzte Eintrag.' : 'Die letzten ' + zeigen.length + ' Einträge, neueste zuerst.') +
-      (voll ? ' Ältere stehen im Sheet (Tab Lager-Log).' : '') }));
+    if (voll && (alle || liste.length <= VERLAUF_ANFANG)) ziel.append(h('p', { class: 'hinweis liste-fuss', text: 'Ältere Einträge stehen im Sheet (Tab Lager-Log).' }));
   }
 
   async function zuordnen(r, standort, auswahl) {
@@ -2826,7 +2813,7 @@
     else {
       // Seit v23: Gesamt-Karte, im Dezember/Januar die Jahresinventur, dann die Lager als Liste (Details im Blatt)
       S.fuellen(ziel, gesamtKarte(Z.daten), jahresinventurKarte(Z.daten, auswertung().heute),
-        h('h2', {}, h('strong', { text: 'Lager' })), lagerListe(Z.daten), zahlenListe(['bestand', 'abgaenge']));
+        h('h2', {}, h('strong', { text: 'Standorte' })), lagerListe(Z.daten), zahlenListe(['bestand', 'abgaenge']));
       S.bewegung(ziel);
     }
     verlaufZeigen();

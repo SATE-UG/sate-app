@@ -5,7 +5,8 @@
    die Symbole, jeder Abschnitt (`.karte`) liegt auf einer Milchglas-Karte über die volle Breite (keine kleinen Kacheln
    nebeneinander, das „Domino“ von vor v43 kommt nicht zurück; in den Blättern bleibt der Inhalt flach, dort ist das
    Blatt das Glas). Das Licht dahinter driftet, leuchtet beim Tippen und Scrollen auf und blitzt schwach unter dem Finger
-   (gesten.js; die wippenden Männchen aus v46 sind seit v47 wieder weg, Mark: das Verspielte braucht es hier nicht). Marke: Logo, „Trink SATE!“ mit Herz, Überschriften in Courier New wie auf den
+   (gesten.js; die wippenden Männchen aus v46 sind seit v47 wieder weg, Mark: das Verspielte braucht es hier nicht). Seit v49 entschlackt (Mark: die App wirkte überladen): je Ansicht eine Sache
+   zuerst, Einzelheiten einen Tipp tiefer, keine Erklärtexte (ansichten.js). Marke: Logo, „Trink SATE!“ mit Herz, Überschriften in Courier New wie auf den
    Event-Slides (erstes Wort fett: „**Hallo** Mark“; v45 und v46 kurz in Archivo, seit v47 wieder wie vorher).
    Farben (seit v28): eine Akzentfarbe, ein helles Blau, nur für Antippbares, Auswahl und die Linie im Diagramm. Zustände
    haben eigene Farben: Grün = gut, Orange = bald/jetzt bestellen, Rot = Fehler und Storno. Primärknöpfe bleiben weiß.
@@ -378,11 +379,6 @@ h2 {
 .funken .jb-leer { fill: var(--feld-aktiv); }
 .funken .jb-minus { fill: var(--rot); }
 .kachel-icon { flex: none; width: 16px; height: 16px; color: var(--akzent); }
-.h2-neben { font-size: 13px; color: var(--leise); white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* „Im Blick“: Liste mit Symbol, Name, Zeile darunter und der Zahl rechts */
-.liste > li.blick { --trenner-ab: 36px; }
-.blick-wert { flex: none; font-size: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.blick .rang-unter.offen-ueber { color: var(--rot); }
 @media (max-width: 350px) {
   .jz-bild { width: 88px; }
 }
@@ -487,6 +483,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .hinweis-karte:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .hinweis-symbol { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--akzent); }
 .hinweis-symbol .icon { width: 22px; height: 22px; }
+.hinweis-symbol.warn { color: var(--rot); } /* überfällige Rechnungen: Zustand, nicht die Akzentfarbe */
 .hinweis-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--leise); }
 .hinweis-text strong { color: var(--text); font-size: 16px; font-weight: 600; }
 
@@ -717,9 +714,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .zeichen-vorjahr { background: #6C6C70; }
 .zeichen-linie, .zeichen-linie-vorjahr { width: 14px; height: 0; border-radius: 0; border-top: 2.25px solid var(--akzent); vertical-align: 3px; }
 .zeichen-linie-vorjahr { border-top: 2px dashed #8E8E93; }
-.legende-tipp { margin-left: auto; }
 
-.zeitraum-text { font-size: 13px; color: var(--leise); margin: 0 0 8px; font-variant-numeric: tabular-nums; }
 .vergleich-text { margin: -2px 0 12px; font-size: 13px; }
 .info-leer { color: var(--leise); }
 /* Vergleich eines Monats: zwei Zellen nebeneinander (Vorjahresmonat, Vormonat), Prozent farbig, Basiswert leise */
@@ -730,7 +725,6 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .vg-wert { font-size: 19px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--text); }
 .vg-wert.trend-hoch { color: var(--gruen); }
 .vg-wert.trend-runter { color: var(--rot); }
-.vg-basis { font-size: 12px; color: var(--leise); font-variant-numeric: tabular-nums; }
 /* Summen eines Zeitraums (Kanäle und Kunden): kompakt nebeneinander */
 .karte.summen { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .summe-zelle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
@@ -812,11 +806,6 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .gesamt-karte .karte-kopf { margin-bottom: 4px; }
 .gesamt-karte .kachel-zusatz { margin-top: 4px; }
 .badge-gut { background: var(--gruen-weich); color: var(--gruen); }
-.inventur-stand { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 0.5px solid var(--linie); }
-.inventur-stand .kachel-zusatz { margin: 0; }
-.inventur-schritte { display: flex; gap: 4px; flex: none; }
-.schritt-punkt { width: 18px; height: 6px; border-radius: 3px; background: var(--feld-aktiv); }
-.schritt-punkt.fertig { background: var(--gruen); }
 .verteilung { margin-top: 14px; }
 .verteilung-balken { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--spur); gap: 2px; }
 .vt-teil { display: block; height: 100%; min-width: 3px; }
@@ -1013,6 +1002,9 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
 .chip[aria-pressed="true"] { background: var(--hell); box-shadow: none; color: #000000; }
 .chip:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .chip:disabled { opacity: 0.45; }
+/* Gewählter Kanal in den Zahlen (seit v49): Chip mit Kreuz zum Abwählen, steht bei den Jahren */
+.chip-weg { display: inline-flex; align-items: center; gap: 6px; padding-right: 10px; }
+.chip-weg .icon { width: 14px; height: 14px; stroke-width: 2.6; }
 /* Zuletzt eingetragen */
 #zuletzt-inhalt h2 { margin-top: 28px; }
 
