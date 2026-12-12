@@ -865,11 +865,10 @@
   }
 
   // Bewegung der Marke (seit v46, nach Daves Event-App, dort lib/motion.ts) ------------------------------------
-  // Ein kleiner Energiewert treibt das Licht hinter dem Glas und die Männchen im Logo: Tippen und Scrollen geben
-  // Energie, sie klingt von selbst ab (gesten.js). Hier stehen die Maße und die reinen Rechnungen dazu.
+  // Ein kleiner Energiewert treibt das Licht hinter dem Glas: Tippen und Scrollen geben Energie, sie klingt von selbst
+  // ab (gesten.js). Hier stehen die Maße und die reinen Rechnungen dazu. Die wippenden Männchen aus v46 sind seit v47 weg.
   const BEWEGUNG = {
     TRITT_TIPP: 0.14,        // Energie je Tipp (v46: 0,28, Mark war das Aufleuchten beim Berühren zu stark)
-    TRITT_LOGO: 1.1,         // Tipp auf das Logo: die Männchen tanzen richtig
     ENERGIE_MAX: 1.3,
     ENERGIE_RUHE: 0.004,     // darunter steht alles still
     ABKLINGEN: 0.93,         // Faktor je Bild von 16,7 ms
@@ -880,8 +879,6 @@
     SCROLL_MIN_MS: 8,
     PARALLAXE: 0.12,         // das Licht wandert mit 12 % des Scrollwegs
     PARALLAXE_MAX: 140,      // höchstens so viele Pixel
-    // Tanz der Männchen (Daves „T1, wippen“, auf 24 px Logo-Höhe umgerechnet; Stufe 0,75 statt 0,55, weil das Logo hier klein ist): Hub und Versatz in Pixel, Neigung in Grad
-    TANZ: { stufe: 0.75, hub: [2.2, 2.7], neigung: [7.5, 9], versatz: 0.5, feder: 0.06, phase: 0.55, tempo: 1.3, tempoPlus: 1.4 },
   };
 
   /**
@@ -899,29 +896,6 @@
     if (!istZahl(energie) || !(energie > 0)) return 0;
     const ms = Math.min(BEWEGUNG.MAX_SCHRITT_MS, Math.max(0, istZahl(dt) ? dt : 0));
     return energie * Math.pow(BEWEGUNG.ABKLINGEN, ms / BEWEGUNG.BILD_MS);
-  }
-
-  /** Um wie viel die Tanz-Phase in `dt` Millisekunden weiterläuft (schneller bei mehr Energie). */
-  function phaseSchritt(energie, dt) {
-    const ms = Math.min(BEWEGUNG.MAX_SCHRITT_MS, Math.max(0, istZahl(dt) ? dt : 0));
-    return (ms / 1000) * Math.PI * 2 * (BEWEGUNG.TANZ.tempo + BEWEGUNG.TANZ.tempoPlus * Math.min(1, Math.max(0, istZahl(energie) ? energie : 0)));
-  }
-
-  /**
-   * Lage eines Männchens als CSS-`transform` (hüpfen, neigen, leicht stauchen), '' in Ruhe. `zweites` = das rechte
-   * Männchen: es läuft etwas hinterher und neigt sich zur anderen Seite.
-   */
-  function figurLage(phase, energie, zweites) {
-    const T = BEWEGUNG.TANZ;
-    const e = Math.min(1, Math.max(0, istZahl(energie) ? energie : 0)) * T.stufe;
-    if (!istZahl(phase) || e < 0.002) return '';
-    const k = zweites ? 1 : 0;
-    const s = Math.sin(phase + (zweites ? Math.PI * T.phase : 0));
-    const seite = zweites ? -1 : 1;
-    const q = T.feder * e * Math.cos(2 * (phase + (zweites ? Math.PI * T.phase : 0)));
-    const f = (n, stellen) => n.toFixed(stellen === undefined ? 2 : stellen);
-    return 'translate(' + f(seite * T.versatz * s * e) + 'px, ' + f(-Math.abs(s) * T.hub[k] * e) + 'px) rotate(' + f(seite * T.neigung[k] * s * e) +
-      'deg) scale(' + f(1 + q, 3) + ', ' + f(1 - q, 3) + ')';
   }
 
   /** Versatz des Lichts (Pixel, negativ = nach oben) für eine Scroll-Lage. */
@@ -3168,7 +3142,7 @@
     forderungenDaten, offeneBelege, faelligText, centFormat, summeFormat,
     aufgabenDaten, aufgabeFrist, aufgabenOrdnen, aufgabenSicht, aufgabePruefen, aufgabeAenderung, aufgabeTage, initiale, MAX_AUFGABE_ZEICHEN, MAX_AUFGABE_NOTIZ,
     base64urlBytes, pushStand,
-    BEWEGUNG, scrollTritt, energieNach, phaseSchritt, figurLage, parallaxe, leisteStand,
+    BEWEGUNG, scrollTritt, energieNach, parallaxe, leisteStand,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = hilfen;
   else wurzel.SATE_HILFEN = hilfen;

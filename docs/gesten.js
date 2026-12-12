@@ -1,4 +1,4 @@
-// Gesten: Ziehen zum Aktualisieren (in einer Ansicht ganz oben nach unten ziehen lädt neu, wie der Neu-laden-Knopf),
+// Gesten: Ziehen zum Aktualisieren (in einer Ansicht ganz oben nach unten ziehen lädt neu; seit v47 der einzige Weg, der Knopf oben rechts ist weg),
 // Blatt nach unten ziehen schließt es, sichtbares Drücken auf allen Bedienelementen, Haptik bei Auswahl, kein Zoomen.
 // Wischen zwischen den Reitern macht der Browser selbst (CSS Scroll Snap, siehe app.js und style.css).
 // Die Touch-Listener sind passiv (blockieren nie das Scrollen), außer beim Blatt: dort hält der Finger das Blatt fest.
@@ -212,18 +212,17 @@
   }, { passive: true });
 
   // Bewegung der Marke (seit v46, nach Daves Event-App) -----------------------------------------------------------
-  // Ein kleiner Energiewert treibt das Licht hinter dem Glas (`--boost` an #licht) und die Männchen im Logo: Jeder Tipp
-  // und jedes Scrollen gibt Energie, sie klingt in rund einer Sekunde ab; nur solange läuft die Schleife. Unter dem
+  // Ein kleiner Energiewert treibt das Licht hinter dem Glas (`--boost` an #licht): Jeder Tipp und jedes Scrollen gibt
+  // etwas Energie, sie klingt in rund einer Sekunde ab; nur solange läuft die Schleife. Unter dem
   // Finger blüht ein Lichtblitz auf (#blitze, bewegt sich nicht mit), beim Scrollen wandert das Licht leicht mit
   // (Parallaxe). Maße und Rechnung stehen in hilfen.js (H.BEWEGUNG). Bei „Bewegung reduzieren“ passiert nichts davon.
+  // Die wippenden Männchen im Logo aus v46 gibt es seit v47 nicht mehr (Mark: das Verspielte braucht es hier nicht).
   const B = H.BEWEGUNG;
   const licht = S.el('licht');
   const blitze = S.el('blitze');
-  const figuren = Array.from(document.querySelectorAll('.kopf .logo .figur'));
   const ruheAbfrage = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const ruhig = () => !!(ruheAbfrage && ruheAbfrage.matches);
   let energie = 0;
-  let phase = 0;
   let bild = 0;      // laufende Anforderung für das nächste Bild (0 = Schleife steht)
   let zuletzt = 0;
   const scrollStand = new WeakMap(); // je scrollendem Bereich: letzte Lage und Zeit
@@ -237,27 +236,21 @@
   }
   S.lichtFolgen = lichtFolgen;
 
-  function figurenStellen(e) {
-    figuren.forEach((f, i) => { f.style.transform = H.figurLage(phase, e, i === 1); });
-  }
   function ruhen() {
     if (bild) window.cancelAnimationFrame(bild);
     bild = 0;
     energie = 0;
-    figurenStellen(0);
     if (licht) licht.style.removeProperty('--boost');
   }
   function schritt(jetzt) {
     const dt = jetzt - zuletzt;
     zuletzt = jetzt;
     energie = ruhig() ? 0 : H.energieNach(energie, dt);
-    phase += H.phaseSchritt(energie, dt);
     if (energie <= B.ENERGIE_RUHE) return ruhen();
-    figurenStellen(energie);
     if (licht) licht.style.setProperty('--boost', Math.min(1, energie).toFixed(3));
     bild = window.requestAnimationFrame(schritt);
   }
-  /** Energie dazugeben: Licht leuchtet auf, Männchen wippen. */
+  /** Energie dazugeben: Das Licht leuchtet kurz etwas auf. */
   function tritt(menge) {
     if (!(menge > 0) || ruhig() || document.hidden || typeof window.requestAnimationFrame !== 'function') return;
     energie = Math.min(B.ENERGIE_MAX, energie + menge);
@@ -281,7 +274,7 @@
   document.addEventListener('pointerdown', (ev) => {
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
     blitz(ev.clientX, ev.clientY);
-    tritt(ev.target && ev.target.closest && ev.target.closest('.kopf .logo') ? B.TRITT_LOGO : B.TRITT_TIPP);
+    tritt(B.TRITT_TIPP);
   }, { passive: true });
   // Scroll-Ereignisse steigen nicht auf: in der Einfangphase hört man auch die Ansichten und den Inhalt des Blatts.
   document.addEventListener('scroll', (ev) => {

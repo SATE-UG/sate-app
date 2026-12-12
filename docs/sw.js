@@ -25,7 +25,6 @@ const HUELLE = [
   'bilder/herz.png',
   'bilder/pfeil.png',
   'bilder/auswahl.svg',
-  'schrift/archivo-variable.woff2',
 ];
 
 self.addEventListener('install', (ev) => {

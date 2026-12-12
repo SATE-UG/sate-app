@@ -113,7 +113,7 @@ test('PWA: iOS-Kopfzeilen in index.html', () => {
   assert.match(lies('docs/style.css'), /env\(safe-area-inset-top\)/, 'Abstand oben (Notch im Querformat, ältere Installationen)');
 });
 
-test('PWA: SATE-Look (schwarz, Systemschrift, Archivo für Überschriften, eine Akzentfarbe, Glas seit v45, sichtbar seit v46, Icons deckend)', () => {
+test('PWA: SATE-Look (schwarz, Systemschrift, Courier New als Akzent, eine Akzentfarbe, Glas seit v45, sichtbar seit v46, Icons deckend)', () => {
   const h = lies('docs/index.html');
   const css = lies('docs/style.css');
   const m = JSON.parse(lies('docs/manifest.webmanifest'));
@@ -122,14 +122,13 @@ test('PWA: SATE-Look (schwarz, Systemschrift, Archivo für Überschriften, eine 
   assert.match(h, /<meta name="theme-color" content="#000000">/);
   // deckend schwarz: black-translucent lässt unter iOS 26 unten einen Streifen frei (Mark 2026-11-08)
   assert.match(h, /<meta name="apple-mobile-web-app-status-bar-style" content="black">/);
-  // Seit v45 Überschriften in Archivo wie in Daves Event-App (bis v44 Courier New); die Schrift liegt im Repo, mit Lizenz
-  assert.match(css, /@font-face \{\s*font-family: "Archivo";\s*src: url\(schrift\/archivo-variable\.woff2\) format\("woff2"\);/);
-  assert.match(css, /--marke: "Archivo", "Helvetica Neue", Arial, sans-serif;/);
-  assert.match(css, /\n\.titel \{\s*font-family: var\(--marke\);/, 'Überschriften in der Markenschrift');
-  assert.doesNotMatch(css, /font-family:[^;]*Courier/, 'kein Courier mehr im Stil');
-  assert.match(h, /<link rel="preload" href="schrift\/archivo-variable\.woff2" as="font" type="font\/woff2" crossorigin>/);
-  assert.ok(fs.existsSync(path.join(WURZEL, 'docs/schrift/Archivo-OFL.txt')), 'Lizenz der Schrift liegt dabei');
-  assert.ok(fs.statSync(path.join(WURZEL, 'docs/schrift/archivo-variable.woff2')).size < 120000, 'Schrift bleibt klein');
+  // Überschriften in Courier New wie auf den Slides. v45 und v46 standen sie in Archivo (wie Daves Event-App); Mark
+  // 2026-12-12: die Schrift wie vorher war besser. Seit v47 wieder Courier, keine eigene Schriftdatei mehr
+  assert.match(css, /font-family: "Courier New", Courier, monospace;/, 'Courier New bleibt für die Überschriften');
+  assert.match(css, /--marke: "Courier New", Courier, monospace;/);
+  assert.doesNotMatch(css + h, /@font-face|archivo-variable|rel="preload"/i, 'keine eigene Schriftdatei');
+  assert.ok(!fs.existsSync(path.join(WURZEL, 'docs/schrift')), 'Ordner der Schrift ist weg');
+  assert.doesNotMatch(lies('docs/sw.js'), /schrift\//);
   const body = /\nbody \{([^}]*)\}/.exec(css)[1];
   assert.match(body, /font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;/, 'Fließtext in Systemschrift');
   // Seit v28: helles Blau als Akzent (nur Antippbares, Auswahl, Diagramm), Orange nur als Warnfarbe, kein Gelb mehr
@@ -636,7 +635,7 @@ test('PWA: Aufgaben fürs Team (v43) – eigene Aufgaben auf dem Start, Team als
   assert.match(css, /\.aufgabe\.fertig \.af-haken::before, \.aufgabe\.abgehakt \.af-haken::before \{ background: var\(--akzent\); box-shadow: none; \}/);
 });
 
-test('PWA: sichtbares Glas und Bewegung (v46) – Inhalt unter Kopf und Leiste, Leiste schrumpft, Licht lebt, Männchen wippen', () => {
+test('PWA: sichtbares Glas und Bewegung (v46, zurückhaltender seit v47) – Inhalt unter Kopf und Leiste, Leiste schrumpft, Licht lebt', () => {
   const html = lies('docs/index.html');
   const css = lies('docs/style.css');
   const app = lies('docs/app.js');
@@ -651,33 +650,49 @@ test('PWA: sichtbares Glas und Bewegung (v46) – Inhalt unter Kopf und Leiste, 
   assert.match(app, /\[document\.querySelector\('\.kopf'\), appKopf, el\('update'\)\]\.forEach\(\(e\) => waechter\.observe\(e\)\);/);
   // Leiste: helles, durchsichtiges Glas ohne Abdunkelung darunter; klein beim Scrollen nach unten (gerechnet in hilfen.js)
   assert.doesNotMatch(css, /body\.mit-leiste::after/, 'nichts dunkelt den Inhalt unter der Leiste ab');
-  assert.match(css, /--glas: rgba\(\d+, \d+, \d+, 0\.3\d\);/, 'Leiste deutlich durchsichtig');
+  assert.match(css, /--glas: rgba\(28, 24, 20, 0\.45\);/, 'Leiste durchsichtig, dunkel und ohne Blaustich (v47, Daves Ton)');
   assert.match(css, /\n\.leiste\.klein \{ width: min\(calc\(100% - 24px - env\(safe-area-inset-left\) - env\(safe-area-inset-right\)\), 292px\); \}/);
   assert.match(css, /\.leiste\.klein button span \{ max-height: 0; opacity: 0; \}/);
   assert.match(css, /\.leiste:has\(button\.gedrueckt\) \.leiste-pille::before \{ transform: scale\(1\.03, 1\.06\);/, 'das Glas schwillt an seinem Platz (eigenes Kind, Codex v46)');
   // Seit v47 zurückhaltend (Mark: Rückmeldung beim Berühren war zu stark): schwacher, kleiner, kurzer Lichtblitz, halbe Energie je Tipp
   const blitzRegel = /\n\.blitz \{([^}]*)\}/.exec(css)[1];
-  assert.ok(Number(/rgba\(94, 181, 255, (0\.\d+)\) 0,/.exec(blitzRegel)[1]) <= 0.2, 'Lichtblitz schwach');
+  assert.ok(Number(/rgba\(236, 235, 230, (0\.\d+)\) 0,/.exec(blitzRegel)[1]) <= 0.2, 'Lichtblitz schwach und neutral');
   assert.ok(Number(/width: (\d+)px/.exec(blitzRegel)[1]) <= 240 && Number(/animation: blitz ([\d.]+)s/.exec(blitzRegel)[1]) <= 0.9, 'klein und kurz');
   assert.ok(require('../docs/hilfen.js').BEWEGUNG.TRITT_TIPP <= 0.15, 'ein Tipp lässt das Licht nur leicht aufleuchten');
   assert.doesNotMatch(css, /\.leiste-pille \{[^}]*\bscale:/);
   // Hinter der Leiste wird der Inhalt gedämpft, damit die weiße Beschriftung auch über Weiß lesbar bleibt
-  assert.match(css, /\n\.leiste \{[^}]*backdrop-filter: blur\(14px\) saturate\(180%\) contrast\(0\.62\) brightness\(0\.62\);/);
+  assert.match(css, /\n\.leiste \{[^}]*backdrop-filter: blur\(12px\) saturate\(120%\) brightness\(0\.75\);/);
+  // Seit v47 nichts Bläuliches mehr im Glas und im Licht (Mark: wie bei SATE Events, schwärzer): In jeder Glas- und
+  // Lichtfarbe ist Blau nie der stärkste Kanal
+  let farben = 0;
+  for (const m of css.matchAll(/(--glas(?:-blatt|-hinweis)?: |radial-gradient\((?:closest-side|circle), )rgba\((\d+), (\d+), (\d+),/g)) {
+    farben++;
+    assert.ok(Number(m[4]) <= Number(m[2]) && Number(m[4]) <= Number(m[3]), 'kein Blaustich: ' + m[0]);
+  }
+  assert.ok(farben >= 7, 'Glas (3), Licht (3) und Lichtblitz gefunden: ' + farben);
+  // Auch die deckenden Rückfallfarben (ohne backdrop-filter, „Transparenz reduzieren“) haben keinen Blaustich (Codex v47)
+  const rueckfall = css.slice(css.indexOf('@supports not ((-webkit-backdrop-filter'), css.indexOf('@media (prefers-reduced-motion: reduce) {'));
+  assert.ok(rueckfall.length > 400);
+  for (const m of rueckfall.matchAll(/#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})\b|rgba\((\d+), (\d+), (\d+),/g)) {
+    const [r, g, b] = m[1] ? [m[1], m[2], m[3]].map((x) => parseInt(x, 16)) : [m[4], m[5], m[6]].map(Number);
+    assert.ok(b <= r && b <= g, 'Rückfallfarbe ohne Blaustich: ' + m[0]);
+  }
+  assert.match(css, /--fest: #1A1918;/);
   assert.match(app, /leiste5 = H\.leisteStand\(leiste5, Math\.min\(sek\.scrollTop, Math\.max\(0, sek\.scrollHeight - sek\.clientHeight\)\)\);/, 'Gummiband am Ende zählt wie das Ende');
   assert.match(app, /leiste5 = \{ klein: false, lage: el\('ansicht-' \+ a\)\.scrollTop \};\s*el\('leiste'\)\.classList\.remove\('klein'\);\s*if \(typeof S\.lichtFolgen === 'function'\) S\.lichtFolgen\(el\('ansicht-' \+ a\)\.scrollTop\);/, 'neue Ansicht: Leiste wieder groß, Licht passend');
   assert.match(app, /if \(!ja && typeof S\.lichtFolgen === 'function'\) S\.lichtFolgen\(0\);/, 'abgemeldet: Licht zurück');
   // Die Beschriftung bleibt für Vorleser am Knopf (nur optisch weg), die Reiter bleiben fünf
   assert.strictEqual((html.slice(html.indexOf('<nav id="leiste"'), html.indexOf('</nav>')).match(/<span>[^<]+<\/span>/g) || []).length, 5);
-  // Logo im Kopf aus drei Teilen desselben Bildes, damit die Männchen wippen können; die Maße passen zum Bild
-  assert.match(html, /<span class="logo" role="img" aria-label="SATE"><i class="figur figur-1"><\/i><i class="figur figur-2"><\/i><i class="schriftzug"><\/i><\/span>/);
-  const { breite, hoehe, pixel } = pngLesen('docs/bilder/logo.png');
-  assert.deepStrictEqual([breite, hoehe], [558, 128], 'bei einem neuen Logo die Schnittstellen in style.css (.logo) neu messen');
-  const spalteLeer = (x) => { for (let y = 0; y < hoehe; y++) if (pixel[(y * breite + x) * 4 + 3] > 20) return false; return true; };
-  assert.ok(spalteLeer(74) && spalteLeer(181), 'die Schnitte liegen in den Lücken zwischen Männchen, Männchen und Schriftzug');
-  assert.match(css, /\.logo \.figur-1 \{ width: calc\(var\(--lh\) \* 74 \/ 128\); \}/);
-  assert.match(css, /\.logo \.figur-2 \{ width: calc\(var\(--lh\) \* 107 \/ 128\); background-position: calc\(var\(--lh\) \* -74 \/ 128\) 0; \}/);
-  assert.match(css, /\.logo \.schriftzug \{ width: calc\(var\(--lh\) \* 377 \/ 128\); background-position: calc\(var\(--lh\) \* -181 \/ 128\) 0; \}/);
-  assert.strictEqual(74 + 107 + 377, breite);
+  // Seit v47 wieder ein einfaches Bild: Die wippenden Männchen aus v46 sind weg (Mark: das Verspielte braucht es hier nicht)
+  assert.match(html, /<img class="logo" src="bilder\/logo\.png" alt="SATE" width="105" height="24">/);
+  assert.doesNotMatch(html + css + gesten + hilfen, /figur|TANZ|TRITT_LOGO|phaseSchritt/, 'nichts mehr vom Tanz der Männchen');
+  assert.match(gesten, /tritt\(B\.TRITT_TIPP\);/);
+  // Seit v47 kein Neu-laden-Knopf mehr oben rechts (Mark: Runterziehen reicht); Teilen bleibt, Ziehen lädt weiter neu
+  assert.doesNotMatch(html + app, /neu-laden/);
+  assert.match(html, /<div class="kopf-knoepfe">\s*<!--[^>]*-->\s*<button id="teilen" type="button" class="rund" aria-label="Stand teilen" hidden>[\s\S]*?<\/button>\s*<\/div>/);
+  assert.match(gesten, /if \(H\.gummiband\(x\.dy\) >= ZIEH_SCHWELLE_PX && x\.sek\.scrollTop <= 0 && !ziehLaedt\) laden\(\);/);
+  assert.strictEqual((lies('docs/eintragen.js').match(/Bitte die Seite nach unten ziehen, um neu zu laden\./g) || []).length, 2, 'beide Hinweise ohne den Knopf');
+  assert.doesNotMatch(lies('docs/eintragen.js') + lies('docs/ansichten.js') + lies('docs/kern.js') + lies('docs/aufgaben.js'), /oben rechts/, 'kein Hinweis mehr auf einen Knopf oben rechts');
   // Bewegung: Energie aus Tippen und Scrollen (hilfen.js), Schleife läuft nur, solange Energie da ist; Listener passiv
   assert.match(gesten, /const B = H\.BEWEGUNG;/);
   assert.match(gesten, /if \(energie <= B\.ENERGIE_RUHE\) return ruhen\(\);/);
@@ -689,7 +704,7 @@ test('PWA: sichtbares Glas und Bewegung (v46) – Inhalt unter Kopf und Leiste, 
   assert.match(css, /opacity: calc\(var\(--o\) \* \(1 \+ var\(--boost\) \* 0\.6\)\);/);
   for (const m of css.matchAll(/\n\.licht-\d \{ --o: ([\d.]+);/g)) assert.ok(Number(m[1]) * 1.6 <= 1, 'Deckkraft läuft nicht in die Grenze');
   assert.match(gesten, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(document\.hidden\) ruhen\(\); \}\);/);
-  ['BEWEGUNG', 'scrollTritt', 'energieNach', 'phaseSchritt', 'figurLage', 'parallaxe', 'leisteStand'].forEach((n) => assert.match(hilfen, new RegExp('\\b' + n + '\\b[,\\s]')));
+  ['BEWEGUNG', 'scrollTritt', 'energieNach', 'parallaxe', 'leisteStand'].forEach((n) => assert.match(hilfen, new RegExp('\\b' + n + '\\b[,\\s]')));
   // Abschaltbar: bei „Bewegung reduzieren“ steht das Licht, kein Blitz; unter einem offenen Blatt pausiert das Driften
   const ruhe = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce) {'));
   assert.match(ruhe, /\.licht i \{ animation: none; \}\s*\.blitze \{ display: none; \}/);

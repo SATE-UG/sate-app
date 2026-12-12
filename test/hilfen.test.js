@@ -431,7 +431,7 @@ test('inventurAm und jahresStichtag (Jahresinventur zum 31.12.)', () => {
 });
 
 // Bewegung der Marke (seit v46, nach Daves Event-App): reine Rechnungen, die Steuerung liegt in gesten.js und app.js
-test('Bewegung: Energie aus dem Scrollen, Abklingen, Phase', () => {
+test('Bewegung: Energie aus dem Scrollen, Abklingen', () => {
   const B = H.BEWEGUNG;
   // Tempo zählt, ist gedeckelt, und zwei halbe Ereignisse (120 Hz) geben zusammen so viel wie ein ganzes (60 Hz)
   assert.strictEqual(H.scrollTritt(0, 16.7), 0);
@@ -453,34 +453,12 @@ test('Bewegung: Energie aus dem Scrollen, Abklingen, Phase', () => {
   let e = B.TRITT_TIPP;
   for (let i = 0; i < 60; i++) e = H.energieNach(e, B.BILD_MS);
   assert.ok(e < B.ENERGIE_RUHE, 'ein Tipp klingt in einer Sekunde ab: ' + e);
-  // Phase läuft mit mehr Energie schneller
-  assert.ok(H.phaseSchritt(1, 16.7) > H.phaseSchritt(0, 16.7));
-  assert.ok(Math.abs(H.phaseSchritt(0, 1000 / 60) - (1 / 60) * Math.PI * 2 * B.TANZ.tempo) < 1e-9);
-  assert.strictEqual(H.phaseSchritt(5, 16.7), H.phaseSchritt(1, 16.7), 'Energie über 1 zählt wie 1');
-  assert.strictEqual(H.phaseSchritt(1, -5), 0);
 });
 
-test('Bewegung: Lage der Männchen, Parallaxe des Lichts', () => {
+test('Bewegung: Parallaxe des Lichts', () => {
   const B = H.BEWEGUNG;
-  // In Ruhe kein transform (leerer Text nimmt den Stil weg)
-  assert.strictEqual(H.figurLage(1, 0, false), '');
-  assert.strictEqual(H.figurLage(1, 0.001, true), '');
-  assert.strictEqual(H.figurLage(NaN, 1, false), '');
-  // In Bewegung: hüpfen nach oben (nie nach unten), neigen, stauchen; das rechte Männchen neigt sich anders herum
-  const l = H.figurLage(Math.PI / 2, 1, false);
-  const m = /^translate\((-?[\d.]+)px, (-?[\d.]+)px\) rotate\((-?[\d.]+)deg\) scale\(([\d.]+), ([\d.]+)\)$/.exec(l);
-  assert.ok(m, l);
-  assert.ok(Math.abs(Number(m[2]) + B.TANZ.hub[0] * B.TANZ.stufe) < 0.01, 'voller Hub am Scheitel');
-  assert.ok(Number(m[3]) > 0);
-  for (let p = 0; p < 7; p += 0.37) {
-    const a = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) rotate\((-?[\d.]+)deg\)/.exec(H.figurLage(p, 1, false));
-    assert.ok(Number(a[2]) <= 0, 'hüpft nie unter den Boden');
-    assert.ok(Math.abs(Number(a[3])) <= B.TANZ.neigung[0] * B.TANZ.stufe + 0.01);
-  }
-  const r = /rotate\((-?[\d.]+)deg\)/.exec(H.figurLage(Math.PI / 2 - Math.PI * B.TANZ.phase, 1, true));
-  assert.ok(Number(r[1]) < 0, 'rechtes Männchen neigt sich zur anderen Seite');
-  assert.strictEqual(H.figurLage(1, 9, false), H.figurLage(1, 1, false), 'Energie über 1 zählt wie 1');
   // Parallaxe: 12 % des Wegs nach oben, höchstens 140 px, nie nach unten (Gummiband oben)
+  assert.strictEqual(H.figurLage, undefined, 'die wippenden Männchen aus v46 gibt es nicht mehr');
   assert.strictEqual(H.parallaxe(0), 0);
   assert.strictEqual(H.parallaxe(-50), 0);
   assert.strictEqual(H.parallaxe(100), -12);

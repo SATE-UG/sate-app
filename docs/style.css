@@ -1,34 +1,23 @@
 /* SATE-App: schwarzer Grund mit lebendigem Licht dahinter, iOS-Systemschrift. Seit v45 im Glas-Look von iOS 26 wie
    Daves Event-App (events.trinksate.de, Brand-Kit v0.1), seit v46 deutlich sichtbar (Mark 2026-12-12: v45 sah man kaum,
    „bei Dave ist alles viel dynamischer und im Hintergrund so verschwommen“): Der Inhalt läuft unter Kopf und Leiste
-   durch und wird dort unscharf, die Leiste ist helles, durchsichtiges Glas und schrumpft beim Scrollen nach unten auf
+   durch und wird dort unscharf, die Leiste ist dunkles, durchsichtiges Glas (seit v47 ohne Blaustich) und schrumpft beim Scrollen nach unten auf
    die Symbole, jeder Abschnitt (`.karte`) liegt auf einer Milchglas-Karte über die volle Breite (keine kleinen Kacheln
    nebeneinander, das „Domino“ von vor v43 kommt nicht zurück; in den Blättern bleibt der Inhalt flach, dort ist das
-   Blatt das Glas). Das Licht dahinter driftet, leuchtet beim Tippen und Scrollen auf und blitzt unter dem Finger, die
-   Männchen im Logo wippen (gesten.js). Marke: Logo, „Trink SATE!“ mit Herz, Überschriften in Archivo (breit, erstes
-   Wort fett: „**Hallo** Mark“), bis v44 Courier New.
+   Blatt das Glas). Das Licht dahinter driftet, leuchtet beim Tippen und Scrollen auf und blitzt schwach unter dem Finger
+   (gesten.js; die wippenden Männchen aus v46 sind seit v47 wieder weg, Mark: das Verspielte braucht es hier nicht). Marke: Logo, „Trink SATE!“ mit Herz, Überschriften in Courier New wie auf den
+   Event-Slides (erstes Wort fett: „**Hallo** Mark“; v45 und v46 kurz in Archivo, seit v47 wieder wie vorher).
    Farben (seit v28): eine Akzentfarbe, ein helles Blau, nur für Antippbares, Auswahl und die Linie im Diagramm. Zustände
    haben eigene Farben: Grün = gut, Orange = bald/jetzt bestellen, Rot = Fehler und Storno. Primärknöpfe bleiben weiß.
-   Kontraste (WCAG AA, gerechnet für die hellste Stelle des ruhenden Lichts #161B22, in Klammern auf einem Feld dort;
-   beim Tippen und Scrollen leuchtet das Licht für einen Moment heller): Grau #98989F
-   6,0:1 (4,5:1), Blau #5EB5FF 7,8:1 (5,9:1), Orange #FFB340 9,7:1, Grün #6CD38A 9,3:1, Rot #FF8F85 7,8:1; Balken #6C6C70
-   3,3:1, graue Teile, die auf einer Spur liegen (Kostenring, Verteilung, Vergleich), #7A7A80 gegen die Spur 3,0:1 (Grafik
-   ≥ 3:1). Auf dem Blatt (Glas, je nach Inhalt dahinter, geschätzt um #1D1D1F) liegen die Werte knapp
-   darunter (Grau 5,9:1). Die Richtung eines Trends steht zusätzlich als Vorzeichen da.
+   Kontraste (WCAG AA, gerechnet für die hellste Stelle des ruhenden Lichts #0F0F0E, in Klammern auf einem Feld dort):
+   Grau #98989F 6,7:1 (5,2:1), Blau #5EB5FF 8,7:1 (6,8:1), Orange #FFB340 10,8:1, Grün #6CD38A 10,3:1, Rot #FF8F85
+   8,7:1; Balken #6C6C70 3,7:1, graue Teile, die auf einer Spur liegen (Kostenring, Verteilung, Vergleich), #7A7A80 gegen
+   die Spur 3,5:1 (Grafik ≥ 3:1). Die Richtung eines Trends steht zusätzlich als Vorzeichen da.
    Material (seit v45): Flächen sind durchscheinendes Weiß (6 bis 17 %) mit feiner Kante; Leiste, Kopf-Knöpfe, Blatt,
    Rückmeldung und Rückfrage dazu mit Unschärfe dahinter und Lichtkante. Ohne `backdrop-filter` und mit „Transparenz
    reduzieren“ bzw. „Kontrast erhöhen“ werden sie deckend (Ende der Datei).
    Abstände für Notch und Home-Leiste (Safe Area). Statusleiste seit 2026-11-08 deckend schwarz (`black`): mit black-translucent
    macht iOS 26 das Fenster einer Home-Bildschirm-App zu kurz, unten bleibt ein schwarzer Streifen. */
-/* Archivo (variabel, Gewicht 100 bis 900, Breite 62 bis 125 %), Omnibus-Type, SIL OFL 1.1 (schrift/Archivo-OFL.txt).
-   Liegt im Repo (kein fremder Server), dieselbe Datei wie in Daves Event-App. */
-@font-face {
-  font-family: "Archivo";
-  src: url(schrift/archivo-variable.woff2) format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-}
 :root {
   --grund: #000000;
   --unter: #000000;        /* worauf ein Diagramm steht: der Grund, im Blatt die Blattfarbe (für den Rand um Punkte) */
@@ -39,7 +28,7 @@
   --feld-aktiv: rgba(255, 255, 255, 0.17);   /* Daumen im Umschalter, Pille der Leiste, gedrückt */
   --knopf: rgba(255, 255, 255, 0.14);        /* Knopf ohne Gewicht (Kapsel aus Glas) */
   --spur: rgba(255, 255, 255, 0.1);          /* Spur hinter Balken (Anteile, Break-even, Verteilung) */
-  --fest: #1C1C1E;                           /* deckende Fläche: Rückfall ohne Glas, „Transparenz reduzieren“ */
+  --fest: #1A1918;                           /* deckende Fläche: Rückfall ohne Glas, „Transparenz reduzieren“ (neutral, ohne Blaustich) */
   --text: #ffffff;
   --leise: #98989F;
   --hell: #F2F2F7;         /* gewähltes Segment, gewählter Chip */
@@ -57,9 +46,9 @@
   --radius-blatt: 40px;    /* obere Ecken der Blätter (wie iOS 26) */
   /* Glas: durchscheinende Fläche mit Unschärfe dahinter, oben eine feine Lichtkante. Die Unschärfe selbst steht bei den
      Elementen ausgeschrieben: Safari nimmt -webkit-backdrop-filter nicht aus einer Variable. */
-  --glas: rgba(52, 54, 62, 0.34);            /* Leiste, Kopf-Knöpfe: hell und durchsichtig, der Inhalt scheint durch */
-  --glas-blatt: rgba(17, 17, 19, 0.64);      /* Blatt von unten */
-  --glas-hinweis: rgba(34, 34, 38, 0.66);    /* Rückfrage, Rückmeldung */
+  --glas: rgba(28, 24, 20, 0.45);            /* Leiste, Kopf-Knöpfe: dunkles, leicht warmes Glas wie in Daves Event-App, der Inhalt scheint durch */
+  --glas-blatt: rgba(0, 0, 0, 0.74);         /* Blatt von unten: schwarzes Glas ohne Farbstich (wie Daves Event-Blatt) */
+  --glas-hinweis: rgba(30, 27, 24, 0.7);     /* Rückfrage, Rückmeldung */
   --glas-kante: inset 0 1px 0.5px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.06), inset 0 0 18px rgba(255, 255, 255, 0.05);
   --glas-schatten: 0 8px 22px rgba(0, 0, 0, 0.32);
   /* Lichtkante: ein 1 px breiter Ring mit Verlauf, als ::after ausgestanzt (Leiste, Rückfrage) */
@@ -77,7 +66,7 @@
   --rand-l: max(calc(16px + env(safe-area-inset-left)), calc(50vw - 260px));
   --rand-r: max(calc(16px + env(safe-area-inset-right)), calc(50vw - 260px));
   --schrift: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --marke: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --marke: "Courier New", Courier, monospace;
   color-scheme: dark;
 }
 
@@ -110,12 +99,13 @@ body {
   padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
            calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
-/* Licht hinter dem Glas (seit v45, seit v46 lebendig wie in Daves Event-App): drei weiche, dunkle Flächen fest hinter
-   allem, kühl mit einem Hauch der Akzentfarbe. Erst damit sieht man, dass Leiste, Karten und Blätter durchscheinen.
-   Die Flächen sind runde Verläufe (kein Filter) und driften langsam; gesten.js lässt sie beim Tippen und Scrollen
-   kurz aufleuchten (`--boost`), schiebt sie beim Scrollen leicht mit (Parallaxe) und setzt unter den Finger einen
-   Lichtblitz (`.blitz` in der zweiten Ebene, die sich nicht mitbewegt). Hellste Stelle in Ruhe #161B22 (0,62 × 0,29
-   von 120/150/190), beim vollen Aufleuchten für einen Moment #232B37. */
+/* Licht hinter dem Glas (seit v45, seit v46 lebendig wie in Daves Event-App): drei weiche, sehr dunkle Flächen fest
+   hinter allem. Seit v47 in Daves Farben: neutrales Grau mit einem Hauch Wärme, nichts Bläuliches mehr (Mark: bei Dave
+   ist es schwärzer, unsere App hatte einen bläulichen Ton). Die Flächen sind runde Verläufe (kein Filter) und driften
+   langsam; gesten.js lässt sie beim Tippen und Scrollen kurz aufleuchten (`--boost`), schiebt sie beim Scrollen leicht
+   mit (Parallaxe) und setzt unter den Finger einen schwachen, neutralen Lichtblitz (`.blitz` in der zweiten Ebene, die
+   sich nicht mitbewegt). Hellste Stelle in Ruhe #0F0F0E (0,62 × 0,33 von 74/71/68), beim vollen Aufleuchten für einen
+   Moment #181716. */
 .licht, .blitze {
   position: fixed;
   inset: 0;
@@ -131,11 +121,11 @@ body {
   will-change: transform;
 }
 .licht-1 { --o: 0.62; width: 560px; height: 520px; left: -260px; top: -90px;
-  background: radial-gradient(closest-side, rgba(120, 150, 190, 0.29), rgba(120, 150, 190, 0)); animation: drift-1 14s ease-in-out infinite alternate; }
+  background: radial-gradient(closest-side, rgba(74, 71, 68, 0.33), rgba(74, 71, 68, 0)); animation: drift-1 14s ease-in-out infinite alternate; }
 .licht-2 { --o: 0.62; width: 640px; height: 600px; right: -330px; top: 26%;
-  background: radial-gradient(closest-side, rgba(150, 152, 165, 0.25), rgba(150, 152, 165, 0)); animation: drift-2 17s ease-in-out infinite alternate; }
+  background: radial-gradient(closest-side, rgba(42, 41, 40, 0.48), rgba(42, 41, 40, 0)); animation: drift-2 17s ease-in-out infinite alternate; }
 .licht-3 { --o: 0.62; width: 520px; height: 420px; left: -110px; bottom: 60px;
-  background: radial-gradient(closest-side, rgba(105, 130, 170, 0.27), rgba(105, 130, 170, 0)); animation: drift-3 21s ease-in-out infinite alternate; }
+  background: radial-gradient(closest-side, rgba(58, 55, 52, 0.21), rgba(58, 55, 52, 0)); animation: drift-3 21s ease-in-out infinite alternate; }
 @keyframes drift-1 { to { transform: translate3d(70px, 50px, 0) scale(1.12); } }
 @keyframes drift-2 { to { transform: translate3d(-60px, -80px, 0) scale(0.92); } }
 @keyframes drift-3 { to { transform: translate3d(50px, -40px, 0) scale(1.08); } }
@@ -150,7 +140,7 @@ body:has(dialog[open]) .licht i { animation-play-state: paused; }
   height: 220px;
   margin: -110px 0 0 -110px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(94, 181, 255, 0.15) 0, rgba(94, 181, 255, 0) 68%);
+  background: radial-gradient(circle, rgba(236, 235, 230, 0.11) 0, rgba(236, 235, 230, 0) 68%);
   animation: blitz 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 @keyframes blitz { from { transform: scale(0.35); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
@@ -207,7 +197,7 @@ button, .art-kachel {
   stroke-linejoin: round;
 }
 
-/* Kopf: Logo (Männchen + SATE) links, rechts „Neu laden“ rund. Vor der Anmeldung zeigt die Anmeldeseite ihr großes Logo. */
+/* Kopf: Logo (Männchen + SATE) links, rechts „Teilen“ rund. Vor der Anmeldung zeigt die Anmeldeseite ihr großes Logo. */
 .kopf {
   position: relative;
   flex: none;
@@ -224,14 +214,7 @@ body:not(.mit-leiste) .kopf { display: none; }
    (`--kopf-h`, siehe .ansichten) und laufen beim Scrollen unter dem Kopf durch, wo sie unscharf werden
    (.ziehen-platz::before). Ganz oben steht der Kopf frei über dem Licht. */
 body.mit-leiste .kopf, body.mit-leiste .update-banner, .app-kopf { position: relative; z-index: 6; }
-/* Logo im Kopf aus drei Teilen desselben Bildes (linkes Männchen, rechtes Männchen, Schriftzug), damit die Männchen
-   wippen können (gesten.js). Maße aus bilder/logo.png (558 × 128): Männchen bis Spalte 74 und bis 181. */
-.logo { --lh: 24px; display: flex; flex: none; height: var(--lh); }
-.logo i { flex: none; height: 100%; background: url(bilder/logo.png) no-repeat; background-size: auto 100%; }
-.logo .figur { transform-origin: 50% 100%; will-change: transform; }
-.logo .figur-1 { width: calc(var(--lh) * 74 / 128); }
-.logo .figur-2 { width: calc(var(--lh) * 107 / 128); background-position: calc(var(--lh) * -74 / 128) 0; }
-.logo .schriftzug { width: calc(var(--lh) * 377 / 128); background-position: calc(var(--lh) * -181 / 128) 0; }
+.logo { display: block; height: 24px; width: auto; }
 .kopf-knoepfe { display: flex; gap: 10px; }
 /* Kleiner Titel in der Mitte, sobald die große Überschrift der Ansicht weggescrollt ist (wie „Large Title“ bei iOS, app.js) */
 .kopf-titel {
@@ -243,10 +226,8 @@ body.mit-leiste .kopf, body.mit-leiste .update-banner, .app-kopf { position: rel
   place-items: center;
   margin: 0;
   font-family: var(--marke);
-  font-size: 16px;
-  font-weight: 750;
-  font-stretch: 108%;
-  letter-spacing: -0.01em;
+  font-size: 17px;
+  font-weight: 700;
   white-space: nowrap;
   opacity: 0;
   transform: translate(-50%, 6px);
@@ -277,38 +258,36 @@ body.mit-leiste .kopf, body.mit-leiste .update-banner, .app-kopf { position: rel
 /* Im Kopf echtes Glas: Unschärfe dahinter und ein weicher Schatten (im Blatt liegt der Knopf schon auf Glas) */
 .kopf .rund {
   background: var(--glas);
-  -webkit-backdrop-filter: blur(14px) saturate(160%) brightness(1.08);
-  backdrop-filter: blur(14px) saturate(160%) brightness(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(120%) brightness(0.9);
+  backdrop-filter: blur(14px) saturate(120%) brightness(0.9);
   box-shadow: var(--glas-kante), var(--glas-schatten);
 }
 .rund.gedrueckt { background: var(--feld-aktiv); transform: scale(0.9); }
 .rund:disabled { cursor: default; }
-.rund:disabled .icon { animation: drehen 0.9s linear infinite; }
 .rund:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 
 .stand { margin: 0 0 8px; font-size: 13px; color: var(--leise); min-height: 1.4em; font-variant-numeric: tabular-nums; }
 
-/* Überschriften in Archivo, breit gestellt, erstes Wort fett und der Rest leichter („**Hallo** Mark“) – nur hier, im
-   kleinen Titel im Kopf, im Titel der Blätter und in der Fußzeile */
+/* Überschriften im Slide-Stil: Courier New, erstes Wort fett („**Hallo** Mark“) – nur hier, im kleinen Titel im Kopf
+   und in der Fußzeile (v45 und v46 standen sie in Archivo; Mark 2026-12-12: die Schrift wie vorher war besser) */
 .titel {
-  font-family: var(--marke);
-  font-size: min(32px, 8.6vw);
-  font-weight: 500;
-  font-stretch: 110%;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   margin: 0 0 18px;
   overflow-wrap: anywhere;
 }
-.titel strong { font-weight: 800; }
-h2 strong { font-weight: 750; }
+.titel strong, h2 strong { font-weight: 700; }
+/* Der normale Schnitt von Courier New ist auf Schwarz haarfein: ein Hauch Kontur macht ihn lesbar, fett bleibt unverändert */
+.titel, h2 { -webkit-text-stroke: 0.35px currentColor; }
+.titel strong, h2 strong, .blatt-titel, .dialog-titel, .klapp-h2 { -webkit-text-stroke: 0; }
 h2 {
   font-family: var(--marke);
-  font-size: 21px;
-  font-weight: 500;
-  font-stretch: 108%;
+  font-size: 22px;
+  font-weight: 400;
   line-height: 1.2;
-  letter-spacing: -0.012em;
   margin: 44px 0 12px;
 }
 /* Kleine Gruppen-Überschrift (Kanäle, Top 10) */
@@ -670,7 +649,6 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .monat-schritte { position: absolute; top: 0; right: 0; display: flex; gap: 8px; }
 .monat-schritte .rund { background: var(--feld); }
 .monat-schritte .rund:disabled { opacity: 0.35; }
-.monat-schritte .rund:disabled .icon { animation: none; }
 /* Pfeile zum Blättern: derselbe gezeichnete Pfeil wie in den Zeilen, hell, nach links bzw. rechts */
 .monat-schritte .chevron { margin: 0; border-color: var(--text); }
 .monat-schritte .pfeil-links { transform: translateX(2px) rotate(-135deg); }
@@ -1203,12 +1181,11 @@ form .fehler { margin: 16px 0; }
   justify-content: center;
   gap: 4px;
   font-family: var(--marke);
-  font-size: 16px;
-  font-weight: 750;
-  font-stretch: 108%;
+  font-size: 18px;
+  font-weight: 700;
   color: var(--leise);
 }
-.herz { height: 17px; width: auto; margin-top: -2px; }
+.herz { height: 18px; width: auto; margin-top: -3px; }
 
 /* Angemeldet: schwarzer Grund auch dort, wo iOS 26.0 unter dem sichtbaren Bereich eine Lücke lässt; die Leiste schwebt. */
 html.mit-leiste { background: var(--grund); }
@@ -1216,7 +1193,7 @@ html.mit-leiste { background: var(--grund); }
 html.luecke-unten { --unten: 10px; }
 .safe-probe { position: fixed; top: 0; left: 0; width: 0; height: 0; padding-top: env(safe-area-inset-top); visibility: hidden; pointer-events: none; }
 
-/* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26, seit v46 helles, durchsichtiges Glas wie in Daves Event-App):
+/* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26, seit v46 durchsichtiges Glas wie in Daves Event-App):
    schwebende Kapsel mit Symbol + Text. Der Inhalt läuft sichtbar und unscharf darunter durch, nichts dunkelt ihn ab.
    Hinter dem gewählten Reiter liegt ein Daumen aus hellerem Glas, der beim Wischen zwischen den Ansichten mitläuft
    (--pos = 0 … 4, setzt app.js) und unter dem Finger anschwillt. Scrollt die Ansicht nach unten, schrumpft die Leiste
@@ -1235,11 +1212,14 @@ html.luecke-unten { --unten: 10px; }
   padding: 4px;
   border-radius: calc(var(--leiste-h) / 2);
   background: var(--glas);
-  /* Was hinter dem Glas liegt, wird unscharf und in der Spanne gedämpft (Schwarz wird Dunkelgrau, Weiß wird Mittelgrau):
-     So wirkt die Leiste über dem dunklen Grund als helles Glas, und die weiße Beschriftung bleibt auch dann lesbar, wenn
-     ein weißer Knopf darunter durchläuft (gerechnet: Weiß auf dem Glas über reinem Weiß 5,6:1, auf dem Daumen 3,9:1). */
-  -webkit-backdrop-filter: blur(14px) saturate(180%) contrast(0.62) brightness(0.62);
-  backdrop-filter: blur(14px) saturate(180%) contrast(0.62) brightness(0.62);
+  /* Seit v47 dunkel und ohne Farbstich wie in Daves Event-App (Mark: bei Dave ist die Leiste schwärzer, unsere hatte
+     einen bläulichen Ton): Was hinter dem Glas liegt, wird unscharf und abgedunkelt, die Sättigung kaum angehoben. Über
+     dem dunklen Grund ist die Leiste fast schwarz; läuft ein weißer Knopf darunter durch, hat die weiße Beschriftung
+     auf dem Glas noch 4,7:1 (gerechnet über reinem Weiß); auf dem Daumen des gewählten Reiters sind es dann 3,6:1, für die
+     kleine Schrift knapp zu wenig, deshalb der feine Schatten an Schrift und Symbol. Das ist der ungünstigste Fall und
+     dauert nur, solange etwas Weißes darunter durchscrollt. */
+  -webkit-backdrop-filter: blur(12px) saturate(120%) brightness(0.75);
+  backdrop-filter: blur(12px) saturate(120%) brightness(0.75);
   box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.4);
   transition: width 0.45s var(--sanft);
 }
@@ -1274,7 +1254,7 @@ html.luecke-unten { --unten: 10px; }
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(255, 255, 255, 0.17);
+  background: rgba(255, 255, 255, 0.14);
   box-shadow: var(--glas-kante);
   transition: transform 0.45s var(--feder);
 }
@@ -1332,8 +1312,8 @@ html.luecke-unten { --unten: 10px; }
   padding: 13px 18px;
   border-radius: 26px;
   background: var(--glas-hinweis);
-  -webkit-backdrop-filter: blur(24px) saturate(170%) brightness(1.08);
-  backdrop-filter: blur(24px) saturate(170%) brightness(1.08);
+  -webkit-backdrop-filter: blur(24px) saturate(120%) brightness(0.9);
+  backdrop-filter: blur(24px) saturate(120%) brightness(0.9);
   box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.5);
   color: var(--text);
   font-size: 15px;
@@ -1361,13 +1341,13 @@ html.luecke-unten { --unten: 10px; }
   border: 0;
   border-radius: var(--radius-blatt) var(--radius-blatt) 0 0;
   background: var(--glas-blatt);
-  -webkit-backdrop-filter: blur(30px) saturate(160%) brightness(1.06);
-  backdrop-filter: blur(30px) saturate(160%) brightness(1.06);
+  -webkit-backdrop-filter: blur(24px) saturate(0%) brightness(0.8);
+  backdrop-filter: blur(24px) saturate(0%) brightness(0.8);
   color: var(--text);
   font: inherit;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5), var(--glas-kante);
   overflow: hidden;
-  --unter: #141416; /* ungefähr der Ton des Glases: Rand um Punkte im Diagramm */
+  --unter: #0C0C0C; /* ungefähr der Ton des Glases: Rand um Punkte im Diagramm */
 }
 .blatt[open] { display: flex; flex-direction: column; }
 .blatt::backdrop { background: rgba(0, 0, 0, 0.45); opacity: var(--dunkel, 1); animation: blenden 0.3s ease-out; }
@@ -1377,10 +1357,10 @@ html.luecke-unten { --unten: 10px; }
   padding: 26px 20px 4px 20px; touch-action: none; }
 /* Der Inhalt blendet beim Scrollen unter dem Kopf aus (im Ton des Glases, deckt nie ganz) */
 .blatt-kopf::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; z-index: 1; height: 12px; pointer-events: none;
-  background: linear-gradient(to bottom, rgba(17, 17, 19, 0.4), rgba(17, 17, 19, 0)); }
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0)); }
 .blatt-kopf::before { content: ''; position: absolute; top: 9px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
-.blatt-titel { margin: 5px 0 0; font-family: var(--marke); font-size: 23px; font-weight: 750; font-stretch: 106%; line-height: 1.15; letter-spacing: -0.015em;
-  overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+.blatt-titel { margin: 5px 0 0; font-family: var(--schrift); font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word;
+  -webkit-hyphens: auto; hyphens: auto; }
 .blatt-titel:focus { outline: none; }
 .blatt .rund { flex: none; }
 /* Im Blatt ist das Blatt selbst das Glas: Abschnitte darin bleiben flach, ohne eigene Karte */
@@ -1422,8 +1402,8 @@ html.luecke-unten { --unten: 10px; }
   border: 0;
   border-radius: 34px;
   background: var(--glas-hinweis);
-  -webkit-backdrop-filter: blur(30px) saturate(170%) brightness(1.08);
-  backdrop-filter: blur(30px) saturate(170%) brightness(1.08);
+  -webkit-backdrop-filter: blur(30px) saturate(120%) brightness(0.9);
+  backdrop-filter: blur(30px) saturate(120%) brightness(0.9);
   color: var(--text);
   font: inherit;
   box-shadow: var(--glas-kante), 0 20px 60px rgba(0, 0, 0, 0.55);
@@ -1676,9 +1656,9 @@ span.anteil, span.anteil-fuell { display: block; }
    unscharfe Fläche; der Inhalt läuft darunter durch und verschwimmt, nach unten läuft sie weich aus (Maske nur auf
    dieser kleinen, festen Fläche). Ganz oben bleibt das Licht frei. */
 .ziehen-platz::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--kopf-h)); height: calc(var(--kopf-h) + 26px);
-  pointer-events: none; opacity: 0; transition: opacity 0.3s ease; background: rgba(0, 0, 0, 0.46);
-  -webkit-backdrop-filter: blur(18px) saturate(150%) brightness(0.78);
-  backdrop-filter: blur(18px) saturate(150%) brightness(0.78);
+  pointer-events: none; opacity: 0; transition: opacity 0.3s ease; background: rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(18px) saturate(0%) brightness(0.7);
+  backdrop-filter: blur(18px) saturate(0%) brightness(0.7);
   -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 body.gescrollt .ziehen-platz::before { opacity: 1; }
@@ -1694,8 +1674,8 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
   place-items: center;
   border-radius: 50%;
   background: var(--glas-hinweis);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
   color: var(--leise);
   box-shadow: var(--glas-kante), 0 4px 14px rgba(0, 0, 0, 0.45);
   pointer-events: none;
@@ -1786,10 +1766,10 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
 /* Rückfall: Kann der Browser keine Unschärfe hinter Flächen, würde Glas den Inhalt dahinter scharf durchzeigen und
    Text darauf unlesbar machen. Dann sind die Glasflächen fast deckend. */
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .leiste, .kopf .rund, .ziehen { background: rgba(28, 28, 30, 0.94); }
-  .kopf .rund.gedrueckt { background: #3A3A3C; }
-  .toast, .dialog { background: rgba(38, 38, 41, 0.97); }
-  .blatt { background: rgba(22, 22, 24, 0.98); }
+  .leiste, .kopf .rund, .ziehen { background: rgba(24, 22, 20, 0.94); }
+  .kopf .rund.gedrueckt { background: #383634; }
+  .toast, .dialog { background: rgba(36, 33, 30, 0.97); }
+  .blatt { background: rgba(14, 14, 14, 0.98); }
   .ziehen-platz::before { background: rgba(0, 0, 0, 0.92); }
 }
 /* „Transparenz reduzieren“ und „Kontrast erhöhen“ (Bedienungshilfen): Glas wird deckend, das Licht hinter dem Inhalt
@@ -1798,14 +1778,14 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
    gilt der Block für beides. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .leiste, .kopf .rund, .ziehen, .toast, .dialog, .blatt, .ziehen-platz::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .leiste, .kopf .rund, .ziehen { background: #222225; }
+  .leiste, .kopf .rund, .ziehen { background: #201E1C; }
   .ziehen-platz::before { background: rgba(0, 0, 0, 0.94); }
   .karte { background: var(--fest); }
   .blatt .karte { background: none; }
-  .kopf .rund.gedrueckt { background: #3A3A3C; }
-  .toast, .dialog { background: #2A2A2D; }
+  .kopf .rund.gedrueckt { background: #383634; }
+  .toast, .dialog { background: #2A2826; }
   .blatt { background: var(--fest); }
-  .blatt-kopf::after { background: linear-gradient(to bottom, var(--fest), rgba(28, 28, 30, 0)); }
+  .blatt-kopf::after { background: linear-gradient(to bottom, var(--fest), rgba(26, 25, 24, 0)); }
   .licht, .blitze { display: none; }
   .leiste button { text-shadow: none; }
 }

@@ -173,7 +173,7 @@
 
   /** Was fehlt noch zum Speichern? Gleiche Prüfung wie vor dem Senden. Rückgabe: Text oder ''. */
   function offen() {
-    if (!Z.daten) return 'Noch keine Daten geladen. Bitte oben rechts neu laden.';
+    if (!Z.daten) return 'Noch keine Daten geladen. Bitte die Seite nach unten ziehen, um neu zu laden.';
     if (Z.schreibt && !gesperrt) return 'Moment, gerade wird woanders gespeichert …';
     const r = H.flaschenAusEingabe(kisten.value, einzel.value, proKiste());
     if (r.fehler) return r.fehler;
@@ -342,7 +342,7 @@
     ev.preventDefault();
     fehler('');
     if (Z.schreibt) return;
-    if (!Z.daten) return fehler('Noch keine Daten geladen. Bitte oben rechts „Neu laden“ (↻) tippen.');
+    if (!Z.daten) return fehler('Noch keine Daten geladen. Bitte die Seite nach unten ziehen, um neu zu laden.');
     const r = H.flaschenAusEingabe(kisten.value, einzel.value, proKiste());
     if (r.fehler) return fehler(r.fehler);
     if (r.leer) return fehler('Bitte eintragen, wie viele Flaschen.');

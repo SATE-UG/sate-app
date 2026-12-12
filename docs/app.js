@@ -52,7 +52,6 @@
     el('anmelden').hidden = ja;
     el('app').hidden = !ja;
     el('leiste').hidden = !ja;
-    el('neu-laden').hidden = !ja;
     el('teilen').hidden = !ja;
     document.body.classList.toggle('mit-leiste', ja);
     document.documentElement.classList.toggle('mit-leiste', ja);
@@ -109,7 +108,7 @@
   function standZeigen() {
     // Nur zeigen, wenn es etwas zu sagen gibt (Mark 2026-11-08: „Aktualisiert gerade eben“ braucht man nicht):
     // gespeicherter Stand (offline/noch nicht neu geladen) oder Daten älter als eine Stunde. Laden zeigt der Kreisel
-    // im Neu-laden-Knopf.
+    // beim Runterziehen bzw. vor dem Text der Stand-Zeile (den Neu-laden-Knopf gibt es seit v47 nicht mehr).
     let t = '';
     if (Z.daten) {
       const alt = Date.now() - Date.parse(Z.daten.stand) > STAND_ALT_MS;
@@ -123,7 +122,6 @@
     el('stand').hidden = !t;
     el('stand').textContent = t;
     el('stand').classList.toggle('laedt', Z.laedt); // kleiner Kreisel vor dem Text (CSS)
-    el('neu-laden').disabled = Z.laedt;
   }
 
   /** Schmales Banner „Offline – zeigt gespeicherten Stand“: kein Netz laut Gerät oder letzter Abruf ohne Verbindung. */
@@ -405,7 +403,7 @@
   }
 
   /**
-   * Wie der Neu-laden-Knopf (auch für „Ziehen zum Aktualisieren“): Übersicht und, im Lager, den Verlauf neu laden.
+   * Neu laden (für „Ziehen zum Aktualisieren“, bis v46 auch ein Knopf oben rechts): Übersicht und, im Lager, den Verlauf neu laden.
    * Sagt danach für VoiceOver an, ob es geklappt hat. Rückgabe: Promise, erfüllt nach dem Laden.
    */
   S.aktualisieren = function () {
@@ -511,7 +509,6 @@
     anmelden(H.codeBereinigen(eingabe.value));
   });
 
-  el('neu-laden').addEventListener('click', () => { S.aktualisieren(); });
 
   /**
    * Stand teilen: kurzes Update (H.standText) ins iOS-Teilen-Menü (z. B. WhatsApp-Gruppe). Ohne Teilen-Menü in die
