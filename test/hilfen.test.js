@@ -429,3 +429,86 @@ test('inventurAm und jahresStichtag (Jahresinventur zum 31.12.)', () => {
   assert.strictEqual(H.jahresStichtag('2027-02-01'), '');
   assert.strictEqual(H.jahresStichtag('2026-11-30'), '');
 });
+
+// Bewegung der Marke (seit v46, nach Daves Event-App): reine Rechnungen, die Steuerung liegt in gesten.js und app.js
+test('Bewegung: Energie aus dem Scrollen, Abklingen, Phase', () => {
+  const B = H.BEWEGUNG;
+  // Tempo zählt, ist gedeckelt, und zwei halbe Ereignisse (120 Hz) geben zusammen so viel wie ein ganzes (60 Hz)
+  assert.strictEqual(H.scrollTritt(0, 16.7), 0);
+  assert.ok(H.scrollTritt(2, 16.7) < H.scrollTritt(8, 16.7));
+  assert.strictEqual(H.scrollTritt(4000, 16.7), B.SCROLL_TRITT_MAX);
+  assert.strictEqual(H.scrollTritt(-4000, 16.7), B.SCROLL_TRITT_MAX, 'Richtung egal');
+  assert.ok(Math.abs(2 * H.scrollTritt(2000, 8.35) - H.scrollTritt(4000, 16.7)) < 1e-9);
+  assert.strictEqual(H.scrollTritt(100, 0), 0, 'ohne Zeit keine Energie');
+  assert.strictEqual(H.scrollTritt(NaN, 16.7), 0);
+  assert.strictEqual(H.scrollTritt(100, undefined), 0);
+  // Abklingen: je Bild Faktor 0,93, lange Pausen zählen nur 48 ms, nie negativ
+  assert.ok(Math.abs(H.energieNach(1, B.BILD_MS) - 0.93) < 1e-9);
+  assert.strictEqual(H.energieNach(1, 0), 1);
+  assert.strictEqual(H.energieNach(1, 60000), H.energieNach(1, B.MAX_SCHRITT_MS));
+  assert.strictEqual(H.energieNach(0, 16), 0);
+  assert.strictEqual(H.energieNach(-1, 16), 0);
+  assert.strictEqual(H.energieNach(NaN, 16), 0);
+  // nach rund einer Sekunde ist ein Tipp abgeklungen
+  let e = B.TRITT_TIPP;
+  for (let i = 0; i < 60; i++) e = H.energieNach(e, B.BILD_MS);
+  assert.ok(e < B.ENERGIE_RUHE, 'ein Tipp klingt in einer Sekunde ab: ' + e);
+  // Phase läuft mit mehr Energie schneller
+  assert.ok(H.phaseSchritt(1, 16.7) > H.phaseSchritt(0, 16.7));
+  assert.ok(Math.abs(H.phaseSchritt(0, 1000 / 60) - (1 / 60) * Math.PI * 2 * B.TANZ.tempo) < 1e-9);
+  assert.strictEqual(H.phaseSchritt(5, 16.7), H.phaseSchritt(1, 16.7), 'Energie über 1 zählt wie 1');
+  assert.strictEqual(H.phaseSchritt(1, -5), 0);
+});
+
+test('Bewegung: Lage der Männchen, Parallaxe des Lichts', () => {
+  const B = H.BEWEGUNG;
+  // In Ruhe kein transform (leerer Text nimmt den Stil weg)
+  assert.strictEqual(H.figurLage(1, 0, false), '');
+  assert.strictEqual(H.figurLage(1, 0.001, true), '');
+  assert.strictEqual(H.figurLage(NaN, 1, false), '');
+  // In Bewegung: hüpfen nach oben (nie nach unten), neigen, stauchen; das rechte Männchen neigt sich anders herum
+  const l = H.figurLage(Math.PI / 2, 1, false);
+  const m = /^translate\((-?[\d.]+)px, (-?[\d.]+)px\) rotate\((-?[\d.]+)deg\) scale\(([\d.]+), ([\d.]+)\)$/.exec(l);
+  assert.ok(m, l);
+  assert.ok(Math.abs(Number(m[2]) + B.TANZ.hub[0] * B.TANZ.stufe) < 0.01, 'voller Hub am Scheitel');
+  assert.ok(Number(m[3]) > 0);
+  for (let p = 0; p < 7; p += 0.37) {
+    const a = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) rotate\((-?[\d.]+)deg\)/.exec(H.figurLage(p, 1, false));
+    assert.ok(Number(a[2]) <= 0, 'hüpft nie unter den Boden');
+    assert.ok(Math.abs(Number(a[3])) <= B.TANZ.neigung[0] * B.TANZ.stufe + 0.01);
+  }
+  const r = /rotate\((-?[\d.]+)deg\)/.exec(H.figurLage(Math.PI / 2 - Math.PI * B.TANZ.phase, 1, true));
+  assert.ok(Number(r[1]) < 0, 'rechtes Männchen neigt sich zur anderen Seite');
+  assert.strictEqual(H.figurLage(1, 9, false), H.figurLage(1, 1, false), 'Energie über 1 zählt wie 1');
+  // Parallaxe: 12 % des Wegs nach oben, höchstens 140 px, nie nach unten (Gummiband oben)
+  assert.strictEqual(H.parallaxe(0), 0);
+  assert.strictEqual(H.parallaxe(-50), 0);
+  assert.strictEqual(H.parallaxe(100), -12);
+  assert.strictEqual(H.parallaxe(100000), -B.PARALLAXE_MAX);
+  assert.strictEqual(H.parallaxe(undefined), 0);
+});
+
+test('Bewegung: untere Leiste wird beim Scrollen nach unten klein, nach oben und nahe am Anfang wieder groß', () => {
+  let s = H.leisteStand(null, 0);
+  assert.deepStrictEqual(s, { klein: false, lage: 0 });
+  // nahe am Anfang immer groß
+  s = H.leisteStand(s, 40);
+  assert.strictEqual(s.klein, false);
+  // weiter unten nach unten: klein
+  s = H.leisteStand(s, 100);
+  assert.deepStrictEqual(s, { klein: true, lage: 100 });
+  // kleine Bewegungen (Zittern, Gummiband) ändern nichts und verschieben den Bezug nicht
+  s = H.leisteStand(s, 98);
+  assert.deepStrictEqual(s, { klein: true, lage: 100 });
+  s = H.leisteStand(s, 96);
+  assert.deepStrictEqual(s, { klein: true, lage: 100 }, 'langsames Scrollen summiert sich erst über 4 px');
+  s = H.leisteStand(s, 95);
+  assert.deepStrictEqual(s, { klein: false, lage: 95 }, 'nach oben: wieder groß');
+  s = H.leisteStand(s, 400);
+  assert.strictEqual(s.klein, true);
+  s = H.leisteStand(s, 30);
+  assert.deepStrictEqual(s, { klein: false, lage: 30 }, 'nahe am Anfang groß');
+  // Unsinn bleibt harmlos
+  assert.deepStrictEqual(H.leisteStand(undefined, NaN), { klein: false, lage: 0 });
+  assert.deepStrictEqual(H.leisteStand({ klein: true, lage: 'x' }, 200), { klein: true, lage: 200 });
+});

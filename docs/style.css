@@ -1,12 +1,16 @@
-/* SATE-App: schwarzer Grund mit weichem Licht dahinter, iOS-Systemschrift. Seit v45 im Glas-Look von iOS 26 wie
-   Daves Event-App (events.trinksate.de, Brand-Kit v0.1): Glas tragen nur Bedienelemente (Leiste, runde Knöpfe,
-   Umschalter, Chips, Felder, Knöpfe, Hinweis-Karten, Blätter, Rückfrage, Rückmeldung), nie der Inhalt. Seit v43 flach
-   (Mark: weg von den Kacheln, „Domino-Bausteine“): Zahlen, Diagramme und Listen stehen direkt auf dem Grund; die Klasse
-   `.karte` ist ein Abschnitt ohne Kasten. Marke: Logo, „Trink SATE!“ mit Herz, Überschriften in Archivo (breit, erstes
+/* SATE-App: schwarzer Grund mit lebendigem Licht dahinter, iOS-Systemschrift. Seit v45 im Glas-Look von iOS 26 wie
+   Daves Event-App (events.trinksate.de, Brand-Kit v0.1), seit v46 deutlich sichtbar (Mark 2026-12-12: v45 sah man kaum,
+   „bei Dave ist alles viel dynamischer und im Hintergrund so verschwommen“): Der Inhalt läuft unter Kopf und Leiste
+   durch und wird dort unscharf, die Leiste ist helles, durchsichtiges Glas und schrumpft beim Scrollen nach unten auf
+   die Symbole, jeder Abschnitt (`.karte`) liegt auf einer Milchglas-Karte über die volle Breite (keine kleinen Kacheln
+   nebeneinander, das „Domino“ von vor v43 kommt nicht zurück; in den Blättern bleibt der Inhalt flach, dort ist das
+   Blatt das Glas). Das Licht dahinter driftet, leuchtet beim Tippen und Scrollen auf und blitzt unter dem Finger, die
+   Männchen im Logo wippen (gesten.js). Marke: Logo, „Trink SATE!“ mit Herz, Überschriften in Archivo (breit, erstes
    Wort fett: „**Hallo** Mark“), bis v44 Courier New.
    Farben (seit v28): eine Akzentfarbe, ein helles Blau, nur für Antippbares, Auswahl und die Linie im Diagramm. Zustände
    haben eigene Farben: Grün = gut, Orange = bald/jetzt bestellen, Rot = Fehler und Storno. Primärknöpfe bleiben weiß.
-   Kontraste (WCAG AA, gerechnet für die hellste Stelle des Lichts #161B22, in Klammern auf einem Feld dort): Grau #98989F
+   Kontraste (WCAG AA, gerechnet für die hellste Stelle des ruhenden Lichts #161B22, in Klammern auf einem Feld dort;
+   beim Tippen und Scrollen leuchtet das Licht für einen Moment heller): Grau #98989F
    6,0:1 (4,5:1), Blau #5EB5FF 7,8:1 (5,9:1), Orange #FFB340 9,7:1, Grün #6CD38A 9,3:1, Rot #FF8F85 7,8:1; Balken #6C6C70
    3,3:1, graue Teile, die auf einer Spur liegen (Kostenring, Verteilung, Vergleich), #7A7A80 gegen die Spur 3,0:1 (Grafik
    ≥ 3:1). Auf dem Blatt (Glas, je nach Inhalt dahinter, geschätzt um #1D1D1F) liegen die Werte knapp
@@ -29,7 +33,7 @@
   --grund: #000000;
   --unter: #000000;        /* worauf ein Diagramm steht: der Grund, im Blatt die Blattfarbe (für den Rand um Punkte) */
   /* Dünnes Material: durchscheinendes Weiß statt fester Grautöne, damit das Licht dahinter durchkommt */
-  --karte: rgba(255, 255, 255, 0.06);        /* Hinweis-Karten, Anmelde-Karte */
+  --karte: rgba(255, 255, 255, 0.06);        /* Milchglas-Karten (jeder Abschnitt), Hinweis-Karten, Anmelde-Karte */
   --karte-druck: rgba(255, 255, 255, 0.11);  /* Karte, solange ein Finger darauf liegt */
   --feld: rgba(255, 255, 255, 0.1);          /* Eingaben, Chips, Umschalter, Badges */
   --feld-aktiv: rgba(255, 255, 255, 0.17);   /* Daumen im Umschalter, Pille der Leiste, gedrückt */
@@ -53,7 +57,7 @@
   --radius-blatt: 40px;    /* obere Ecken der Blätter (wie iOS 26) */
   /* Glas: durchscheinende Fläche mit Unschärfe dahinter, oben eine feine Lichtkante. Die Unschärfe selbst steht bei den
      Elementen ausgeschrieben: Safari nimmt -webkit-backdrop-filter nicht aus einer Variable. */
-  --glas: rgba(26, 26, 29, 0.55);            /* Leiste, Kopf-Knöpfe */
+  --glas: rgba(52, 54, 62, 0.34);            /* Leiste, Kopf-Knöpfe: hell und durchsichtig, der Inhalt scheint durch */
   --glas-blatt: rgba(17, 17, 19, 0.64);      /* Blatt von unten */
   --glas-hinweis: rgba(34, 34, 38, 0.66);    /* Rückfrage, Rückmeldung */
   --glas-kante: inset 0 1px 0.5px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.06), inset 0 0 18px rgba(255, 255, 255, 0.05);
@@ -66,6 +70,7 @@
   --sanft: cubic-bezier(0.32, 0.72, 0, 1);
   /* Untere Leiste: Höhe der Kapsel, Abstand zum unteren Rand (über der Home-Leiste), zusammen der Platz, den sie braucht */
   --leiste-h: 60px;
+  --kopf-h: 0px;           /* Höhe von Kopf und Stand-Zeile (setzt app.js): so weit läuft der Inhalt unter dem Kopf durch */
   --unten: max(calc(env(safe-area-inset-bottom) - 14px), 10px);
   --leiste: calc(var(--leiste-h) + var(--unten));
   /* Seitenränder angemeldet: mindestens 16 px plus Safe Area, auf breiten Bildschirmen Inhalt mittig mit höchstens 520 px */
@@ -105,20 +110,48 @@ body {
   padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
            calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
-/* Licht hinter dem Glas (seit v45): drei weiche, dunkle Flächen fest hinter allem, kühl mit einem Hauch der
-   Akzentfarbe. Erst damit sieht man, dass Leiste, Knöpfe und Blätter durchscheinen. Bewusst ohne Bewegung und ohne
-   Filter (nur Verläufe): ruhig und billig zu zeichnen. Hellste Stelle #161B22, Text bleibt gut lesbar. */
-body::before {
-  content: '';
+/* Licht hinter dem Glas (seit v45, seit v46 lebendig wie in Daves Event-App): drei weiche, dunkle Flächen fest hinter
+   allem, kühl mit einem Hauch der Akzentfarbe. Erst damit sieht man, dass Leiste, Karten und Blätter durchscheinen.
+   Die Flächen sind runde Verläufe (kein Filter) und driften langsam; gesten.js lässt sie beim Tippen und Scrollen
+   kurz aufleuchten (`--boost`), schiebt sie beim Scrollen leicht mit (Parallaxe) und setzt unter den Finger einen
+   Lichtblitz (`.blitz` in der zweiten Ebene, die sich nicht mitbewegt). Hellste Stelle in Ruhe #161B22 (0,62 × 0,29
+   von 120/150/190), beim vollen Aufleuchten für einen Moment #232B37. */
+.licht, .blitze {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(78% 36% at 6% 17%, rgba(120, 150, 190, 0.18), rgba(120, 150, 190, 0) 72%),
-    radial-gradient(84% 40% at 106% 50%, rgba(150, 152, 165, 0.15), rgba(150, 152, 165, 0) 70%),
-    radial-gradient(74% 30% at 22% 98%, rgba(105, 130, 170, 0.17), rgba(105, 130, 170, 0) 72%);
+  overflow: hidden;
 }
+.licht { --boost: 0; bottom: -140px; /* um die größte Parallaxe höher als der Bildschirm, sonst klafft unten eine Lücke */ }
+.licht i {
+  position: absolute;
+  border-radius: 50%;
+  opacity: calc(var(--o) * (1 + var(--boost) * 0.6)); /* --o 0,62: mit vollem Aufleuchten (Faktor 1,6) knapp unter 1 */
+  will-change: transform;
+}
+.licht-1 { --o: 0.62; width: 560px; height: 520px; left: -260px; top: -90px;
+  background: radial-gradient(closest-side, rgba(120, 150, 190, 0.29), rgba(120, 150, 190, 0)); animation: drift-1 14s ease-in-out infinite alternate; }
+.licht-2 { --o: 0.62; width: 640px; height: 600px; right: -330px; top: 26%;
+  background: radial-gradient(closest-side, rgba(150, 152, 165, 0.25), rgba(150, 152, 165, 0)); animation: drift-2 17s ease-in-out infinite alternate; }
+.licht-3 { --o: 0.62; width: 520px; height: 420px; left: -110px; bottom: 60px;
+  background: radial-gradient(closest-side, rgba(105, 130, 170, 0.27), rgba(105, 130, 170, 0)); animation: drift-3 21s ease-in-out infinite alternate; }
+@keyframes drift-1 { to { transform: translate3d(70px, 50px, 0) scale(1.12); } }
+@keyframes drift-2 { to { transform: translate3d(-60px, -80px, 0) scale(0.92); } }
+@keyframes drift-3 { to { transform: translate3d(50px, -40px, 0) scale(1.08); } }
+/* Unter einem offenen Blatt oder einer Rückfrage steht das Licht still: die große unscharfe Fläche darüber müsste
+   sonst in jedem Bild neu gerechnet werden */
+body:has(dialog[open]) .licht i { animation-play-state: paused; }
+.blitz {
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(94, 181, 255, 0.38) 0, rgba(94, 181, 255, 0) 68%);
+  animation: blitz 1.1s cubic-bezier(0.3, 0.6, 0.3, 1) forwards;
+}
+@keyframes blitz { from { transform: scale(0.3); opacity: 1; } 35% { opacity: 0.85; } to { transform: scale(1.5); opacity: 0; } }
 /* Angemeldet: feste Hülle in Bildschirmhöhe, die Seite selbst scrollt nicht. Kopf und Stand-Zeile stehen oben, die
    Tab-Bar unten (fixed); dazwischen die vier Ansichten nebeneinander (siehe „Ansichten“ unten). */
 body.mit-leiste {
@@ -185,11 +218,18 @@ button, .art-kachel {
   gap: 12px;
 }
 body:not(.mit-leiste) .kopf { display: none; }
-/* Sobald die Ansicht gescrollt ist (app.js setzt `gescrollt`), dunkeln Kopf und Stand-Zeile ab und der Inhalt blendet
-   darunter weich aus (.ziehen-platz::before); ganz oben bleibt der Kopf frei über dem Licht */
-.kopf, .app-kopf { transition: background-color 0.25s ease; }
-body.gescrollt .kopf, body.gescrollt .app-kopf { background-color: rgba(0, 0, 0, 0.84); }
-.logo { display: block; height: 24px; width: auto; }
+/* Seit v46 liegen Kopf, Banner und Stand-Zeile über dem Inhalt: Die Ansichten reichen bis an den oberen Rand
+   (`--kopf-h`, siehe .ansichten) und laufen beim Scrollen unter dem Kopf durch, wo sie unscharf werden
+   (.ziehen-platz::before). Ganz oben steht der Kopf frei über dem Licht. */
+body.mit-leiste .kopf, body.mit-leiste .update-banner, .app-kopf { position: relative; z-index: 6; }
+/* Logo im Kopf aus drei Teilen desselben Bildes (linkes Männchen, rechtes Männchen, Schriftzug), damit die Männchen
+   wippen können (gesten.js). Maße aus bilder/logo.png (558 × 128): Männchen bis Spalte 74 und bis 181. */
+.logo { --lh: 24px; display: flex; flex: none; height: var(--lh); }
+.logo i { flex: none; height: 100%; background: url(bilder/logo.png) no-repeat; background-size: auto 100%; }
+.logo .figur { transform-origin: 50% 100%; will-change: transform; }
+.logo .figur-1 { width: calc(var(--lh) * 74 / 128); }
+.logo .figur-2 { width: calc(var(--lh) * 107 / 128); background-position: calc(var(--lh) * -74 / 128) 0; }
+.logo .schriftzug { width: calc(var(--lh) * 377 / 128); background-position: calc(var(--lh) * -181 / 128) 0; }
 .kopf-knoepfe { display: flex; gap: 10px; }
 /* Kleiner Titel in der Mitte, sobald die große Überschrift der Ansicht weggescrollt ist (wie „Large Title“ bei iOS, app.js) */
 .kopf-titel {
@@ -283,9 +323,14 @@ h2 {
 .hinweis { color: var(--leise); font-size: 15px; margin: 0 0 12px; }
 
 /* Karten und Kacheln ------------------------------------------------------------------------------------------ */
-/* Seit v43 kein Kasten mehr: ein Abschnitt direkt auf dem Grund, getrennt durch Luft */
-.karte { margin: 0 0 28px; }
-.liste-karte { margin-bottom: 20px; }
+/* Seit v46 liegt jeder Abschnitt auf einer Milchglas-Karte über die volle Breite, wie die Kacheln in Daves Event-App
+   (v43 bis v45: ohne Kasten direkt auf dem Grund). Dünnes Material ohne eigene Unschärfe: dahinter liegt nur das
+   weiche Licht, das wäre unscharf dasselbe Bild und kostet beim Scrollen. Listen reichen bis an den Kartenrand, damit
+   eine gedrückte Zeile die ganze Breite füllt. In den Blättern bleibt der Inhalt flach (siehe .blatt .karte). */
+.karte { margin: 0 0 14px; padding: 16px; border-radius: var(--radius); background: var(--karte); box-shadow: var(--kante-fein), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+.liste-karte { padding: 0 16px; overflow: hidden; }
+.karte > :first-child { margin-top: 0; }
+.karte > :last-child { margin-bottom: 0; }
 
 .kachel-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--leise); }
 .label-zeile { justify-content: space-between; gap: 12px; }
@@ -375,7 +420,7 @@ h2 {
 .geld-legende li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .geld-was { flex: 1; min-width: 0; color: var(--leise); }
 .geld-euro { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.be-karte { margin-top: 44px; }
+.be-karte { margin-top: 14px; }
 .be-karte p { margin: 0; }
 .be-zeit { font-weight: 400; white-space: nowrap; }
 .be-karte .be-zahl { margin: 6px 0 16px; font-size: 15px; line-height: 1.3; color: var(--leise); font-variant-numeric: tabular-nums; }
@@ -438,7 +483,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 
 /* Offene Rechnungen aus Lexware (seit v41): ruhige Zeile „Offen“ auf dem Start, Überfälliges in Rot (Zustand, nicht
    antippbar), im Blatt und im Kunden-Blatt Zeilen wie die Kundenliste; in der Kundenliste ein kleines rotes „überfällig“ */
-.offen-karte { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 44px; padding: 14px 16px; border: 0; border-radius: var(--radius);
+.offen-karte { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 14px 16px; border: 0; border-radius: var(--radius);
   background: var(--karte); box-shadow: var(--kante-fein); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .offen-karte.gedrueckt { background: var(--karte-druck); transform: scale(0.98); }
 .offen-karte:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
@@ -741,6 +786,10 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 }
 .zeilen-knopf.gedrueckt { background: rgba(255, 255, 255, 0.07); }
 .zeilen-knopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: -3px; border-radius: 12px; }
+/* In einer Karte folgt der Ring oben und unten der Kartenecke, sonst schneidet die Karte ihn an (Codex v46) */
+.liste-karte li:first-child > .zeilen-knopf:focus-visible { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+.liste-karte li:last-child > .zeilen-knopf:focus-visible { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+.blatt .liste-karte li > .zeilen-knopf:focus-visible { border-radius: 12px; }
 .rang-unter { display: block; font-size: 13px; color: var(--leise); margin-top: 1px; overflow-wrap: anywhere; }
 .rang-unter .badge { margin-left: 6px; padding: 1px 7px; font-size: 11px; vertical-align: 1px; }
 /* Lange Kundennamen: höchstens zwei Zeilen, deutsche Silbentrennung, der volle Name steht im Kunden-Blatt */
@@ -933,7 +982,7 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
 .menge + .menge { margin-top: 10px; }
 .menge-label { min-width: 0; font-size: 15px; }
 .stepper { flex: none; display: flex; align-items: center; gap: 6px; }
-.stepper input { width: 84px; min-height: 44px; padding: 8px 6px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stepper input { width: 72px; min-height: 44px; padding: 8px 6px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .schritt {
   width: 44px;
   height: 44px;
@@ -1109,6 +1158,7 @@ form .fehler { margin: 16px 0; }
 .ansichten {
   flex: 1;
   min-height: 0;
+  margin-top: calc(-1 * var(--kopf-h)); /* bis an den oberen Rand: der Inhalt läuft unter dem Kopf durch */
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1135,7 +1185,10 @@ form .fehler { margin: 16px 0; }
   touch-action: pan-x pan-y; /* senkrecht selbst, waagerecht an die Leiste weiter; kein Zoomen */
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  padding: 10px var(--rand-r) calc(28px + var(--leiste)) var(--rand-l);
+  padding: calc(10px + var(--kopf-h)) var(--rand-r) calc(28px + var(--leiste)) var(--rand-l);
+  /* Sprünge zu einer Stelle und der Fokus beim Tabben landen frei: unter dem Kopf samt seiner weichen Glaskante, über der Leiste */
+  scroll-padding-top: calc(30px + var(--kopf-h));
+  scroll-padding-bottom: calc(12px + var(--leiste));
 }
 .ansicht > .fuss { padding-top: 32px; }
 
@@ -1161,29 +1214,18 @@ html.mit-leiste { background: var(--grund); }
 html.luecke-unten { --unten: 10px; }
 .safe-probe { position: fixed; top: 0; left: 0; width: 0; height: 0; padding-top: env(safe-area-inset-top); visibility: hidden; pointer-events: none; }
 
-/* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26, seit v45 echtes Glas wie in Daves Event-App): schwebende Kapsel
-   mit Symbol + Text. Hinter dem gewählten Reiter liegt ein Daumen aus hellerem Glas, der beim Wischen zwischen den
-   Ansichten mitläuft (--pos = 0 … 4, setzt app.js). Der Inhalt läuft sichtbar unter der Leiste durch; ein leichter
-   Schatten nach unten (body::after) hält die Beschriftung lesbar, auch wenn Helles darunter liegt. */
-body.mit-leiste::after {
-  content: '';
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 9;
-  height: calc(var(--leiste) + 28px);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.42) 60%, rgba(0, 0, 0, 0) 100%);
-  pointer-events: none;
-}
+/* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26, seit v46 helles, durchsichtiges Glas wie in Daves Event-App):
+   schwebende Kapsel mit Symbol + Text. Der Inhalt läuft sichtbar und unscharf darunter durch, nichts dunkelt ihn ab.
+   Hinter dem gewählten Reiter liegt ein Daumen aus hellerem Glas, der beim Wischen zwischen den Ansichten mitläuft
+   (--pos = 0 … 4, setzt app.js) und unter dem Finger anschwillt. Scrollt die Ansicht nach unten, schrumpft die Leiste
+   auf die Symbole (`.klein`, app.js); nach oben oder ganz oben ist sie wieder groß. */
 .leiste {
   position: fixed;
   left: 0;
   right: 0;
   bottom: var(--unten);
   z-index: 10;
-  width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
-  max-width: 420px;
+  width: min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)), 420px);
   height: var(--leiste-h);
   margin: 0 auto;
   display: grid;
@@ -1191,10 +1233,15 @@ body.mit-leiste::after {
   padding: 4px;
   border-radius: calc(var(--leiste-h) / 2);
   background: var(--glas);
-  -webkit-backdrop-filter: blur(16px) saturate(170%) brightness(1.08);
-  backdrop-filter: blur(16px) saturate(170%) brightness(1.08);
-  box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.42);
+  /* Was hinter dem Glas liegt, wird unscharf und in der Spanne gedämpft (Schwarz wird Dunkelgrau, Weiß wird Mittelgrau):
+     So wirkt die Leiste über dem dunklen Grund als helles Glas, und die weiße Beschriftung bleibt auch dann lesbar, wenn
+     ein weißer Knopf darunter durchläuft (gerechnet: Weiß auf dem Glas über reinem Weiß 5,6:1, auf dem Daumen 3,9:1). */
+  -webkit-backdrop-filter: blur(14px) saturate(180%) contrast(0.62) brightness(0.62);
+  backdrop-filter: blur(14px) saturate(180%) contrast(0.62) brightness(0.62);
+  box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.4);
+  transition: width 0.45s var(--sanft);
 }
+.leiste.klein { width: min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)), 292px); }
 /* Lichtkante der Leiste: ein 1 px breiter Ring mit Verlauf, per Maske ausgestanzt */
 .leiste::after {
   content: '';
@@ -1215,11 +1262,21 @@ body.mit-leiste::after {
   left: 4px;
   width: calc((100% - 8px) / 5);
   border-radius: calc(var(--leiste-h) / 2 - 4px);
-  background: var(--feld-aktiv);
-  box-shadow: var(--glas-kante);
   transform: translate3d(calc(var(--pos, 0) * 100%), 0, 0);
   pointer-events: none;
 }
+/* Das Glas des Daumens ist ein eigenes Kind: So schwillt es unter dem Finger an seinem Platz an (eine Skalierung am
+   Daumen selbst würde auch seinen Versatz vergrößern und ihn nach rechts schieben, Codex v46) */
+.leiste-pille::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.17);
+  box-shadow: var(--glas-kante);
+  transition: transform 0.45s var(--feder);
+}
+.leiste:has(button.gedrueckt) .leiste-pille::before { transform: scale(1.06, 1.12); transition-duration: 0.12s; }
 .leiste button {
   position: relative; /* über der Pille */
   min-width: 0;
@@ -1233,7 +1290,8 @@ body.mit-leiste::after {
   border: 0;
   border-radius: calc(var(--leiste-h) / 2 - 4px);
   background: transparent;
-  color: rgba(235, 235, 245, 0.74); /* heller als der Nebentext: muss auch über hellem Inhalt hinter dem Glas lesbar sein */
+  color: #ffffff; /* weiß mit feinem Schatten: muss auch über hellem Inhalt hinter dem Glas lesbar sein */
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   font: inherit;
   font-size: 10px;
   font-weight: 600;
@@ -1243,7 +1301,11 @@ body.mit-leiste::after {
   appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
-.leiste .icon { width: 23px; height: 23px; transition: transform 0.45s var(--feder); }
+.leiste .icon { width: 23px; height: 23px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); transition: transform 0.45s var(--feder); }
+/* Beschriftung: verschwindet, wenn die Leiste klein ist (für Vorleser bleibt der Name am Knopf) */
+.leiste button span { max-height: 14px; overflow: hidden; transition: max-height 0.45s var(--sanft), opacity 0.2s ease; }
+.leiste.klein button span { max-height: 0; opacity: 0; }
+.leiste.klein button { gap: 0; }
 .leiste button.gedrueckt .icon { transform: scale(0.84); transition-duration: 0.09s; }
 .leiste button[aria-selected="true"] { color: var(--text); }
 .leiste button[aria-selected="true"] .icon { stroke-width: 2.1; }
@@ -1319,6 +1381,8 @@ body.mit-leiste::after {
   overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .blatt-titel:focus { outline: none; }
 .blatt .rund { flex: none; }
+/* Im Blatt ist das Blatt selbst das Glas: Abschnitte darin bleiben flach, ohne eigene Karte */
+.blatt .karte { padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .blatt-inhalt {
   /* Nicht „flex: 1“: mit Basis 0 fällt der Inhalt in Safari (iPhone) auf null Höhe zusammen, weil das Blatt selbst keine
      feste Höhe hat. So ist der Inhalt so hoch wie nötig und schrumpft erst an der Höchstgrenze des Blatts (dann scrollt er). */
@@ -1605,10 +1669,16 @@ span.anteil, span.anteil-fuell { display: block; }
 /* Ziehen zum Aktualisieren: runder Knopf mit Pfeil oben über der Ansicht (dreht sich bis zur Schwelle), beim Laden ein
    Kreisel. Den Inhalt bewegt nur das native Gummiband von iOS, nicht wir. */
 .ziehen-platz { position: relative; height: 0; z-index: 5; }
-/* Weiche Kante oben (wie der Scroll-Rand von iOS 26): der Inhalt blendet unter dem Kopf aus, kein harter Schnitt. Nur
-   wenn gescrollt ist; ganz oben bleibt das Licht frei (im selben Ton wie der abgedunkelte Kopf) */
-.ziehen-platz::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 18px; pointer-events: none; opacity: 0;
-  transition: opacity 0.25s ease; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0)); }
+/* Glas unter dem Kopf (seit v46, wie der Scroll-Rand von iOS 26 und der mitlaufende Tagesname bei Dave): Sobald die
+   Ansicht gescrollt ist (app.js setzt `gescrollt`), liegt vom oberen Rand bis knapp unter die Stand-Zeile eine dunkle,
+   unscharfe Fläche; der Inhalt läuft darunter durch und verschwimmt, nach unten läuft sie weich aus (Maske nur auf
+   dieser kleinen, festen Fläche). Ganz oben bleibt das Licht frei. */
+.ziehen-platz::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--kopf-h)); height: calc(var(--kopf-h) + 26px);
+  pointer-events: none; opacity: 0; transition: opacity 0.3s ease; background: rgba(0, 0, 0, 0.46);
+  -webkit-backdrop-filter: blur(18px) saturate(150%) brightness(0.78);
+  backdrop-filter: blur(18px) saturate(150%) brightness(0.78);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 body.gescrollt .ziehen-platz::before { opacity: 1; }
 .ziehen {
   position: absolute;
@@ -1718,20 +1788,24 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
   .kopf .rund.gedrueckt { background: #3A3A3C; }
   .toast, .dialog { background: rgba(38, 38, 41, 0.97); }
   .blatt { background: rgba(22, 22, 24, 0.98); }
+  .ziehen-platz::before { background: rgba(0, 0, 0, 0.92); }
 }
 /* „Transparenz reduzieren“ und „Kontrast erhöhen“ (Bedienungshilfen): Glas wird deckend, das Licht hinter dem Inhalt
    entfällt. Safari auf dem iPhone wertet `prefers-reduced-transparency` bisher nicht aus (WebKit-Fehler 175497, Hinweis
    aus der Codex-Prüfung v45, nicht am Gerät nachgestellt), `prefers-contrast: more` („Kontrast erhöhen“) schon; deshalb
    gilt der Block für beides. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .leiste, .kopf .rund, .ziehen, .toast, .dialog, .blatt { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .leiste, .kopf .rund, .ziehen, .toast, .dialog, .blatt, .ziehen-platz::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .leiste, .kopf .rund, .ziehen { background: #222225; }
+  .ziehen-platz::before { background: rgba(0, 0, 0, 0.94); }
+  .karte { background: var(--fest); }
+  .blatt .karte { background: none; }
   .kopf .rund.gedrueckt { background: #3A3A3C; }
   .toast, .dialog { background: #2A2A2D; }
   .blatt { background: var(--fest); }
   .blatt-kopf::after { background: linear-gradient(to bottom, var(--fest), rgba(28, 28, 30, 0)); }
-  body::before { display: none; }
-  body.mit-leiste::after { height: calc(var(--leiste) + 40px); background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.84) 55%, rgba(0, 0, 0, 0) 100%); }
+  .licht, .blitze { display: none; }
+  .leiste button { text-shadow: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1740,6 +1814,10 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+  /* Das Licht steht still, kein Blitz unter dem Finger (gesten.js macht dann auch nichts) */
+  .licht i { animation: none; }
+  .blitze { display: none; }
+  .leiste:has(button.gedrueckt) .leiste-pille::before { transform: none; }
 }
 
 /* Bewegung beim Scrollen (seit v43, kern.js S.bewegung): Abschnitte blenden ein, wenn sie zum ersten Mal ins Bild

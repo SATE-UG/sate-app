@@ -211,6 +211,99 @@
     if (ev.isTrusted && ev.target && ev.target.matches && ev.target.matches('.art input')) S.haptik();
   }, { passive: true });
 
+  // Bewegung der Marke (seit v46, nach Daves Event-App) -----------------------------------------------------------
+  // Ein kleiner Energiewert treibt das Licht hinter dem Glas (`--boost` an #licht) und die Männchen im Logo: Jeder Tipp
+  // und jedes Scrollen gibt Energie, sie klingt in rund einer Sekunde ab; nur solange läuft die Schleife. Unter dem
+  // Finger blüht ein Lichtblitz auf (#blitze, bewegt sich nicht mit), beim Scrollen wandert das Licht leicht mit
+  // (Parallaxe). Maße und Rechnung stehen in hilfen.js (H.BEWEGUNG). Bei „Bewegung reduzieren“ passiert nichts davon.
+  const B = H.BEWEGUNG;
+  const licht = S.el('licht');
+  const blitze = S.el('blitze');
+  const figuren = Array.from(document.querySelectorAll('.kopf .logo .figur'));
+  const ruheAbfrage = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const ruhig = () => !!(ruheAbfrage && ruheAbfrage.matches);
+  let energie = 0;
+  let phase = 0;
+  let bild = 0;      // laufende Anforderung für das nächste Bild (0 = Schleife steht)
+  let zuletzt = 0;
+  const scrollStand = new WeakMap(); // je scrollendem Bereich: letzte Lage und Zeit
+  const BLITZ_WEG_MS = 1500;
+
+  /** Das Licht wandert mit der Scroll-Lage der gezeigten Ansicht leicht mit (app.js ruft das auch beim Wechsel der Ansicht). */
+  function lichtFolgen(lage) {
+    if (!licht) return;
+    const weg = ruhig() ? 0 : H.parallaxe(lage);
+    licht.style.transform = weg === 0 ? '' : 'translate3d(0, ' + weg.toFixed(1) + 'px, 0)';
+  }
+  S.lichtFolgen = lichtFolgen;
+
+  function figurenStellen(e) {
+    figuren.forEach((f, i) => { f.style.transform = H.figurLage(phase, e, i === 1); });
+  }
+  function ruhen() {
+    if (bild) window.cancelAnimationFrame(bild);
+    bild = 0;
+    energie = 0;
+    figurenStellen(0);
+    if (licht) licht.style.removeProperty('--boost');
+  }
+  function schritt(jetzt) {
+    const dt = jetzt - zuletzt;
+    zuletzt = jetzt;
+    energie = ruhig() ? 0 : H.energieNach(energie, dt);
+    phase += H.phaseSchritt(energie, dt);
+    if (energie <= B.ENERGIE_RUHE) return ruhen();
+    figurenStellen(energie);
+    if (licht) licht.style.setProperty('--boost', Math.min(1, energie).toFixed(3));
+    bild = window.requestAnimationFrame(schritt);
+  }
+  /** Energie dazugeben: Licht leuchtet auf, Männchen wippen. */
+  function tritt(menge) {
+    if (!(menge > 0) || ruhig() || document.hidden || typeof window.requestAnimationFrame !== 'function') return;
+    energie = Math.min(B.ENERGIE_MAX, energie + menge);
+    if (!bild) {
+      zuletzt = window.performance.now();
+      bild = window.requestAnimationFrame(schritt);
+    }
+  }
+  /** Lichtblitz unter dem Finger; räumt sich nach dem Ausklingen selbst weg (höchstens sechs zugleich). */
+  function blitz(x, y) {
+    if (!blitze || ruhig()) return;
+    while (blitze.childElementCount >= 6) blitze.firstElementChild.remove();
+    const b = document.createElement('i');
+    b.className = 'blitz';
+    b.style.left = x + 'px';
+    b.style.top = y + 'px';
+    b.addEventListener('animationend', () => b.remove(), { once: true });
+    setTimeout(() => b.remove(), BLITZ_WEG_MS); // falls die Animation nie endet (Ebene ausgeblendet bei „Kontrast erhöhen“)
+    blitze.appendChild(b);
+  }
+  document.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    blitz(ev.clientX, ev.clientY);
+    tritt(ev.target && ev.target.closest && ev.target.closest('.kopf .logo') ? B.TRITT_LOGO : B.TRITT_TIPP);
+  }, { passive: true });
+  // Scroll-Ereignisse steigen nicht auf: in der Einfangphase hört man auch die Ansichten und den Inhalt des Blatts.
+  document.addEventListener('scroll', (ev) => {
+    const e = ev.target;
+    if (!e || e.nodeType !== 1 || ruhig()) return;
+    const jetzt = window.performance.now();
+    const y = e.scrollTop;
+    const vorher = scrollStand.get(e) || { y: y, t: jetzt - B.BILD_MS };
+    scrollStand.set(e, { y: y, t: jetzt });
+    tritt(H.scrollTritt(y - vorher.y, jetzt - vorher.t));
+    // Parallaxe nur mit der gezeigten Ansicht (das Blatt und die waagerechte Leiste bewegen das Licht nicht)
+    if (e.id === 'ansicht-' + Z.ansicht) lichtFolgen(y);
+  }, { capture: true, passive: true });
+  // „Bewegung reduzieren“ wird eingeschaltet, während die App offen ist, oder die App geht in den Hintergrund: sofort still
+  const stillstellen = () => {
+    ruhen();
+    if (licht) licht.style.transform = '';
+    if (blitze) blitze.replaceChildren();
+  };
+  if (ruheAbfrage && typeof ruheAbfrage.addEventListener === 'function') ruheAbfrage.addEventListener('change', () => { if (ruheAbfrage.matches) stillstellen(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ruhen(); });
+
   // Kein Zoomen (Mark, 2026-11-08): iOS ignoriert user-scalable=no im Viewport teils, die Safari-eigenen
   // Gesture-Ereignisse (Zwei-Finger-Zoom) lassen sich aber abfangen. Nur diese sind nicht passiv; Scrollen bleibt frei.
   // Doppeltipp-Zoom verhindert touch-action in style.css. Die Systemschriftgröße bleibt unberührt.

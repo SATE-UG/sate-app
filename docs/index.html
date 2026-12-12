@@ -25,10 +25,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Licht hinter dem Glas (drei weiche Flächen, driften langsam) und die Ebene für den Lichtblitz unter dem Finger (gesten.js) -->
+  <div id="licht" class="licht" aria-hidden="true"><i class="licht-1"></i><i class="licht-2"></i><i class="licht-3"></i></div>
+  <div id="blitze" class="blitze" aria-hidden="true"></div>
   <main class="seite">
     <!-- Kopf (nur angemeldet): Logo links, rechts „Neu laden“ als runder Knopf -->
     <header class="kopf">
-      <img class="logo" src="bilder/logo.png" alt="SATE" width="122" height="28">
+      <!-- Logo aus drei Teilen desselben Bildes, damit die Männchen wippen können (style.css .logo, gesten.js) -->
+      <span class="logo" role="img" aria-label="SATE"><i class="figur figur-1"></i><i class="figur figur-2"></i><i class="schriftzug"></i></span>
       <!-- Kleiner Titel der Ansicht, sobald ihre große Überschrift weggescrollt ist (app.js); Vorleser haben die Überschrift selbst -->
       <p id="kopf-titel" class="kopf-titel" aria-hidden="true"></p>
       <div class="kopf-knoepfe">

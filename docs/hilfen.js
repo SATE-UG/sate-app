@@ -864,6 +864,87 @@
     return weg > 110 || (weg > 24 && istZahl(tempo) && tempo > 0.5);
   }
 
+  // Bewegung der Marke (seit v46, nach Daves Event-App, dort lib/motion.ts) ------------------------------------
+  // Ein kleiner Energiewert treibt das Licht hinter dem Glas und die Männchen im Logo: Tippen und Scrollen geben
+  // Energie, sie klingt von selbst ab (gesten.js). Hier stehen die Maße und die reinen Rechnungen dazu.
+  const BEWEGUNG = {
+    TRITT_TIPP: 0.28,        // Energie je Tipp
+    TRITT_LOGO: 1.1,         // Tipp auf das Logo: die Männchen tanzen richtig
+    ENERGIE_MAX: 1.3,
+    ENERGIE_RUHE: 0.004,     // darunter steht alles still
+    ABKLINGEN: 0.93,         // Faktor je Bild von 16,7 ms
+    BILD_MS: 16.7,
+    MAX_SCHRITT_MS: 48,      // längere Pausen (App im Hintergrund) zählen nur so lang
+    SCROLL_FAKTOR: 0.06,     // Scrolltempo (px/ms) → Energie je Bild
+    SCROLL_TRITT_MAX: 0.055,
+    SCROLL_MIN_MS: 8,
+    PARALLAXE: 0.12,         // das Licht wandert mit 12 % des Scrollwegs
+    PARALLAXE_MAX: 140,      // höchstens so viele Pixel
+    // Tanz der Männchen (Daves „T1, wippen“, auf 24 px Logo-Höhe umgerechnet; Stufe 0,75 statt 0,55, weil das Logo hier klein ist): Hub und Versatz in Pixel, Neigung in Grad
+    TANZ: { stufe: 0.75, hub: [2.2, 2.7], neigung: [7.5, 9], versatz: 0.5, feder: 0.06, phase: 0.55, tempo: 1.3, tempoPlus: 1.4 },
+  };
+
+  /**
+   * Energie eines Scroll-Ereignisses: aus dem Tempo, gedeckelt und nach der Zeit seit dem letzten Ereignis gewichtet.
+   * Ein Bildschirm mit 120 Hz schickt doppelt so viele Ereignisse wie einer mit 60 Hz; jedes zählt dann halb.
+   */
+  function scrollTritt(weg, dt) {
+    if (!istZahl(weg) || !istZahl(dt)) return 0;
+    const tempo = Math.abs(weg) / Math.max(BEWEGUNG.SCROLL_MIN_MS, dt);
+    return Math.min(BEWEGUNG.SCROLL_TRITT_MAX, tempo * BEWEGUNG.SCROLL_FAKTOR) * Math.min(1, Math.max(0, dt) / BEWEGUNG.BILD_MS);
+  }
+
+  /** Energie nach `dt` Millisekunden Abklingen (nie negativ, lange Pausen zählen nur wie MAX_SCHRITT_MS). */
+  function energieNach(energie, dt) {
+    if (!istZahl(energie) || !(energie > 0)) return 0;
+    const ms = Math.min(BEWEGUNG.MAX_SCHRITT_MS, Math.max(0, istZahl(dt) ? dt : 0));
+    return energie * Math.pow(BEWEGUNG.ABKLINGEN, ms / BEWEGUNG.BILD_MS);
+  }
+
+  /** Um wie viel die Tanz-Phase in `dt` Millisekunden weiterläuft (schneller bei mehr Energie). */
+  function phaseSchritt(energie, dt) {
+    const ms = Math.min(BEWEGUNG.MAX_SCHRITT_MS, Math.max(0, istZahl(dt) ? dt : 0));
+    return (ms / 1000) * Math.PI * 2 * (BEWEGUNG.TANZ.tempo + BEWEGUNG.TANZ.tempoPlus * Math.min(1, Math.max(0, istZahl(energie) ? energie : 0)));
+  }
+
+  /**
+   * Lage eines Männchens als CSS-`transform` (hüpfen, neigen, leicht stauchen), '' in Ruhe. `zweites` = das rechte
+   * Männchen: es läuft etwas hinterher und neigt sich zur anderen Seite.
+   */
+  function figurLage(phase, energie, zweites) {
+    const T = BEWEGUNG.TANZ;
+    const e = Math.min(1, Math.max(0, istZahl(energie) ? energie : 0)) * T.stufe;
+    if (!istZahl(phase) || e < 0.002) return '';
+    const k = zweites ? 1 : 0;
+    const s = Math.sin(phase + (zweites ? Math.PI * T.phase : 0));
+    const seite = zweites ? -1 : 1;
+    const q = T.feder * e * Math.cos(2 * (phase + (zweites ? Math.PI * T.phase : 0)));
+    const f = (n, stellen) => n.toFixed(stellen === undefined ? 2 : stellen);
+    return 'translate(' + f(seite * T.versatz * s * e) + 'px, ' + f(-Math.abs(s) * T.hub[k] * e) + 'px) rotate(' + f(seite * T.neigung[k] * s * e) +
+      'deg) scale(' + f(1 + q, 3) + ', ' + f(1 - q, 3) + ')';
+  }
+
+  /** Versatz des Lichts (Pixel, negativ = nach oben) für eine Scroll-Lage. */
+  function parallaxe(scrollLage) {
+    const y = istZahl(scrollLage) ? Math.max(0, scrollLage) : 0;
+    return y === 0 ? 0 : -Math.min(y * BEWEGUNG.PARALLAXE, BEWEGUNG.PARALLAXE_MAX);
+  }
+
+  /**
+   * Untere Leiste: klein (nur Symbole), wenn die Ansicht nach unten scrollt, wieder groß nach oben und nahe am Anfang.
+   * `vorher` = { klein, lage } vom letzten Mal; kleine Bewegungen (Gummiband, Zittern) ändern nichts. Liefert den neuen Stand.
+   */
+  const LEISTE_KLEIN_AB_PX = 60;
+  const LEISTE_RICHTUNG_PX = 4;
+  function leisteStand(vorher, lage) {
+    const v = vorher && typeof vorher === 'object' ? vorher : { klein: false, lage: 0 };
+    const y = istZahl(lage) ? lage : 0;
+    if (y < LEISTE_KLEIN_AB_PX) return { klein: false, lage: y };
+    const alt = istZahl(v.lage) ? v.lage : 0;
+    if (Math.abs(y - alt) <= LEISTE_RICHTUNG_PX) return { klein: !!v.klein, lage: alt };
+    return { klein: y > alt, lage: y };
+  }
+
   // Feinschliff (Task 16): kurze Texte für Kacheln, Hinweise, Verlauf, Stepper -----------------------------------
 
   /** Anzahl Monate von `von` bis `bis` (beide `JJJJ-MM`, einschließlich). Ungültig oder bis < von → null. */
@@ -3087,6 +3168,7 @@
     forderungenDaten, offeneBelege, faelligText, centFormat, summeFormat,
     aufgabenDaten, aufgabeFrist, aufgabenOrdnen, aufgabenSicht, aufgabePruefen, aufgabeAenderung, aufgabeTage, initiale, MAX_AUFGABE_ZEICHEN, MAX_AUFGABE_NOTIZ,
     base64urlBytes, pushStand,
+    BEWEGUNG, scrollTritt, energieNach, phaseSchritt, figurLage, parallaxe, leisteStand,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = hilfen;
   else wurzel.SATE_HILFEN = hilfen;

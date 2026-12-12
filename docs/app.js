@@ -27,6 +27,27 @@
 
   // Anzeige -----------------------------------------------------------------------------------------------------
 
+  /**
+   * Seit v46 läuft der Inhalt unter dem Kopf durch: Die Höhe von Kopf, Banner und Stand-Zeile steht als `--kopf-h` am
+   * html (style.css: .ansichten, .ansicht, .ziehen-platz::before). Abgemeldet 0. Neu gemessen wird, sobald sich eine
+   * der drei Flächen ändert (Banner kommt oder geht, Gerät gedreht).
+   */
+  const appKopf = document.querySelector('.app-kopf');
+  const seite = document.querySelector('.seite');
+  let kopfHoeheZuletzt = -1;
+  function kopfHoehe() {
+    // Gegen die Oberkante der Seite gemessen, nicht gegen den sichtbaren Ausschnitt: iOS verschiebt den bei offener Tastatur
+    const h = el('app').hidden ? 0 : Math.max(0, Math.round(appKopf.getBoundingClientRect().bottom - seite.getBoundingClientRect().top));
+    if (h === kopfHoeheZuletzt) return;
+    kopfHoeheZuletzt = h;
+    document.documentElement.style.setProperty('--kopf-h', h + 'px');
+  }
+  if (typeof window.ResizeObserver === 'function') {
+    const waechter = new window.ResizeObserver(kopfHoehe);
+    [document.querySelector('.kopf'), appKopf, el('update')].forEach((e) => waechter.observe(e));
+  }
+  window.addEventListener('resize', kopfHoehe, { passive: true });
+
   function angemeldetZeigen(ja) {
     el('anmelden').hidden = ja;
     el('app').hidden = !ja;
@@ -36,6 +57,9 @@
     document.body.classList.toggle('mit-leiste', ja);
     document.documentElement.classList.toggle('mit-leiste', ja);
     if (!ja) document.body.classList.remove('gescrollt');
+    if (!ja) el('leiste').classList.remove('klein');
+    if (!ja && typeof S.lichtFolgen === 'function') S.lichtFolgen(0);
+    kopfHoehe();
     untenPruefen();
     if (!ja) eingabe.focus();
   }
@@ -169,6 +193,18 @@
   }
   S.kopfTitel = kopfTitel;
 
+  /**
+   * Untere Leiste (seit v46, wie in Daves Event-App): Scrollt die Ansicht nach unten, schrumpft die Leiste auf die
+   * Symbole; nach oben oder nahe am Anfang ist sie wieder groß (H.leisteStand). Ein Blatt scrollt für sich und ändert nichts.
+   */
+  let leiste5 = { klein: false, lage: 0 };
+  function leisteGroesse(sek) {
+    // Das Gummiband von iOS über das Ende hinaus zählt wie das Ende: Sonst würde die Leiste beim Zurückfedern groß
+    leiste5 = H.leisteStand(leiste5, Math.min(sek.scrollTop, Math.max(0, sek.scrollHeight - sek.clientHeight)));
+    const b = el('leiste');
+    if (b.classList.contains('klein') !== leiste5.klein) b.classList.toggle('klein', leiste5.klein);
+  }
+
   /** Gewählten Reiter in der Tab-Bar markieren (nur Anzeige). */
   function reiterMarkieren(a) {
     ANSICHTEN.forEach((n) => {
@@ -189,6 +225,10 @@
     const alt = el('ansicht-' + Z.ansicht);
     const fokusWeg = wechsel && alt && alt.contains(document.activeElement);
     Z.ansicht = a;
+    // Neue Ansicht: Leiste wieder groß, die Richtung zählt ab ihrer Lage neu
+    leiste5 = { klein: false, lage: el('ansicht-' + a).scrollTop };
+    el('leiste').classList.remove('klein');
+    if (typeof S.lichtFolgen === 'function') S.lichtFolgen(el('ansicht-' + a).scrollTop); // Parallaxe passend zur neuen Ansicht
     reiterMarkieren(a);
     ANSICHTEN.forEach((n) => { el('ansicht-' + n).inert = n !== a; });
     kopfTitel();
@@ -287,8 +327,12 @@
     S.nachOben();
   });
 
-  // Kleiner Titel im Kopf: folgt dem Scrollen der aktuellen Ansicht
-  ANSICHTEN.forEach((n) => el('ansicht-' + n).addEventListener('scroll', () => { if (n === Z.ansicht) kopfTitel(); }, { passive: true }));
+  // Kleiner Titel im Kopf und Größe der Leiste: folgen dem Scrollen der aktuellen Ansicht
+  ANSICHTEN.forEach((n) => el('ansicht-' + n).addEventListener('scroll', () => {
+    if (n !== Z.ansicht) return;
+    kopfTitel();
+    leisteGroesse(el('ansicht-' + n));
+  }, { passive: true }));
 
   // Fußzeile „Trink SATE!“ ans Ende jeder Ansicht (die der Seite ist angemeldet ausgeblendet)
   const fuss = document.querySelector('.seite > .fuss');

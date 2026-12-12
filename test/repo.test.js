@@ -113,7 +113,7 @@ test('PWA: iOS-Kopfzeilen in index.html', () => {
   assert.match(lies('docs/style.css'), /env\(safe-area-inset-top\)/, 'Abstand oben (Notch im Querformat, ältere Installationen)');
 });
 
-test('PWA: SATE-Look (schwarz, Systemschrift, Archivo für Überschriften, eine Akzentfarbe, Glas seit v45, Icons deckend)', () => {
+test('PWA: SATE-Look (schwarz, Systemschrift, Archivo für Überschriften, eine Akzentfarbe, Glas seit v45, sichtbar seit v46, Icons deckend)', () => {
   const h = lies('docs/index.html');
   const css = lies('docs/style.css');
   const m = JSON.parse(lies('docs/manifest.webmanifest'));
@@ -152,16 +152,24 @@ test('PWA: SATE-Look (schwarz, Systemschrift, Archivo für Überschriften, eine 
   // Abschaltbar: „Transparenz reduzieren“ macht alle Glasflächen deckend; ohne backdrop-filter sind sie fast deckend
   const ruhig = css.slice(css.indexOf('@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {'));
   assert.ok(ruhig.length > 200, 'Rückfall auch bei „Kontrast erhöhen“ (Safari auf dem iPhone kennt die andere Abfrage nicht)');
-  assert.match(ruhig, /\.leiste, \.kopf \.rund, \.ziehen, \.toast, \.dialog, \.blatt \{ -webkit-backdrop-filter: none; backdrop-filter: none; \}/, 'Glas abschaltbar');
+  assert.match(ruhig, /\.leiste, \.kopf \.rund, \.ziehen, \.toast, \.dialog, \.blatt, \.ziehen-platz::before \{ -webkit-backdrop-filter: none; backdrop-filter: none; \}/, 'Glas abschaltbar');
+  assert.match(ruhig, /\.karte \{ background: var\(--fest\); \}/, 'Karten dann deckend');
+  assert.match(ruhig, /\.licht, \.blitze \{ display: none; \}/, 'kein Licht dahinter');
   assert.match(ruhig, /\.blatt \{ background: var\(--fest\); \}/);
   assert.match(css, /@supports not \(\(-webkit-backdrop-filter: blur\(1px\)\) or \(backdrop-filter: blur\(1px\)\)\) \{/, 'Rückfall ohne Unschärfe');
-  // Licht hinter dem Glas: nur Verläufe, fest, ohne Bewegung; der Grund liegt am html, der body ist durchsichtig
-  assert.match(css, /\nbody::before \{[^}]*position: fixed;[^}]*z-index: -1;[^}]*radial-gradient\(/);
+  // Licht hinter dem Glas (seit v46 eigene Ebene mit drei driftenden Flächen): nur Verläufe, kein Filter; der Grund
+  // liegt am html, der body ist durchsichtig
+  assert.match(css, /\n\.licht, \.blitze \{\s*position: fixed;\s*inset: 0;\s*z-index: -1;\s*pointer-events: none;/);
+  assert.match(css, /\n\.licht-1 \{[^}]*radial-gradient\(closest-side,[^}]*animation: drift-1 14s ease-in-out infinite alternate; \}/);
+  assert.doesNotMatch(css.slice(css.indexOf('\n.licht, .blitze {'), css.indexOf('/* Angemeldet: feste Hülle')), /filter:/, 'Licht ohne Filter');
+  assert.match(h, /<div id="licht" class="licht" aria-hidden="true"><i class="licht-1"><\/i><i class="licht-2"><\/i><i class="licht-3"><\/i><\/div>\s*<div id="blitze" class="blitze" aria-hidden="true"><\/div>/);
   assert.match(body, /background: transparent;/);
   assert.match(glasRegel('html'), /background: var\(--grund\);/);
   // Kopf dunkelt ab, sobald gescrollt ist (app.js setzt die Klasse am body)
   assert.match(lies('docs/app.js'), /document\.body\.classList\.toggle\('gescrollt', offen && sek\.scrollTop > GESCROLLT_AB_PX\);/);
-  assert.match(css, /body\.gescrollt \.kopf, body\.gescrollt \.app-kopf \{ background-color: rgba\(0, 0, 0, 0\.84\); \}/);
+  // Seit v46 läuft der Inhalt unter dem Kopf durch und wird dort unscharf (Glas mit weicher Kante, nur wenn gescrollt)
+  assert.match(css, /\n\.ziehen-platz::before \{[^}]*top: calc\(-1 \* var\(--kopf-h\)\);[^}]*-webkit-backdrop-filter: (blur\(18px\)[^;]*);\s*backdrop-filter: \1;[^}]*mask-image: linear-gradient\(#000 calc\(100% - 26px\), transparent\); \}/);
+  assert.match(css, /body\.gescrollt \.ziehen-platz::before \{ opacity: 1; \}/);
   assert.match(h, /<span class="leiste-pille" aria-hidden="true"><\/span>/, 'Pille hinter dem gewählten Reiter');
   // Kleiner Titel im Kopf (nur Zierde, Vorleser haben die Überschrift), Rückfrage mit Titel und Erklärung
   assert.match(h, /<p id="kopf-titel" class="kopf-titel" aria-hidden="true"><\/p>/);
@@ -542,9 +550,13 @@ test('PWA: Neuaufbau v43 – Plus bleibt in der Mitte, Gewinn und Kosten als vie
   assert.match(ansichten, /if \(typeof wahlJahr === 'number' && g && !g\.hinweis && g\.jahr !== wahlJahr\) return 'Für ' \+ wahlJahr \+ ' keine Kosten aus Lexware';/);
   // Blatt zu: Gibt es die auslösende Zeile nicht mehr oder liegt sie in einer stillgelegten Ansicht, geht der Fokus auf den Reiter (Codex v43)
   assert.match(kern, /v\.closest\('\[inert\]'\)\)\) v = S\.el\('reiter-' \+ S\.zustand\.ansicht\);/);
-  // Flach (Mark: weg von den Kacheln): `.karte` ist ein Abschnitt ohne Kasten, die Kacheln sind ein Band mit feinen Linien
-  assert.match(css, /\n\.karte \{ margin: 0 0 28px; \}/);
-  assert.doesNotMatch(css, /\n\.karte \{[^}]*background/);
+  // Keine kleinen Kacheln nebeneinander (Mark: weg von den Kacheln): die Kennzahlen sind ein Band mit feinen Linien.
+  // Von v43 bis v45 war `.karte` ein Abschnitt ohne Kasten; seit v46 liegt jeder Abschnitt auf einer Milchglas-Karte
+  // über die volle Breite (Mark 2026-12-12: wie Daves Event-App), in den Blättern bleibt er flach
+  assert.match(css, /\n\.karte \{ margin: 0 0 14px; padding: 16px; border-radius: var\(--radius\); background: var\(--karte\); box-shadow: var\(--kante-fein\)[^}]*\}/);
+  assert.match(css, /\n\.liste-karte \{ padding: 0 16px; overflow: hidden; \}/);
+  assert.match(css, /\n\.blatt \.karte \{ padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; \}/);
+  assert.doesNotMatch(css, /\n\.karte \{[^}]*backdrop-filter/, 'Karten ohne eigene Unschärfe (Tempo beim Scrollen)');
   assert.match(css, /\.dash-kachel \{ padding: 2px 12px; border-left: 0\.5px solid var\(--linie\); min-width: 0; \}/);
   assert.match(css, /\.jahr-karte \.info-wert, \.gesamt-karte \.info-wert \{[^}]*font-size: min\(56px, 14\.5vw\);/);
   // Bewegung beim Scrollen: Abschnitte blenden einmal ein, Zahlen zählen hoch, Diagramme wachsen; abschaltbar
@@ -622,6 +634,61 @@ test('PWA: Aufgaben fürs Team (v43) – eigene Aufgaben auf dem Start, Team als
   assert.doesNotMatch(auf, /[·•]/);
   assert.match(css, /\.af-haken:focus-visible::before \{ outline: 2px solid var\(--akzent\); outline-offset: 2px; \}/);
   assert.match(css, /\.aufgabe\.fertig \.af-haken::before, \.aufgabe\.abgehakt \.af-haken::before \{ background: var\(--akzent\); box-shadow: none; \}/);
+});
+
+test('PWA: sichtbares Glas und Bewegung (v46) – Inhalt unter Kopf und Leiste, Leiste schrumpft, Licht lebt, Männchen wippen', () => {
+  const html = lies('docs/index.html');
+  const css = lies('docs/style.css');
+  const app = lies('docs/app.js');
+  const gesten = lies('docs/gesten.js');
+  const hilfen = lies('docs/hilfen.js');
+  // Der Inhalt reicht bis an den oberen Rand und läuft unter dem Kopf durch; die Höhe misst app.js
+  assert.match(css, /\n\.ansichten \{[^}]*margin-top: calc\(-1 \* var\(--kopf-h\)\);/);
+  assert.match(css, /\n\.ansicht \{[^}]*padding: calc\(10px \+ var\(--kopf-h\)\) var\(--rand-r\) calc\(28px \+ var\(--leiste\)\) var\(--rand-l\);[^}]*scroll-padding-top: calc\(30px \+ var\(--kopf-h\)\);\s*scroll-padding-bottom: calc\(12px \+ var\(--leiste\)\);/);
+  assert.match(css, /body\.mit-leiste \.kopf, body\.mit-leiste \.update-banner, \.app-kopf \{ position: relative; z-index: 6; \}/);
+  assert.match(app, /document\.documentElement\.style\.setProperty\('--kopf-h', h \+ 'px'\);/);
+  assert.match(app, /const h = el\('app'\)\.hidden \? 0 : Math\.max\(0, Math\.round\(appKopf\.getBoundingClientRect\(\)\.bottom - seite\.getBoundingClientRect\(\)\.top\)\);/);
+  assert.match(app, /\[document\.querySelector\('\.kopf'\), appKopf, el\('update'\)\]\.forEach\(\(e\) => waechter\.observe\(e\)\);/);
+  // Leiste: helles, durchsichtiges Glas ohne Abdunkelung darunter; klein beim Scrollen nach unten (gerechnet in hilfen.js)
+  assert.doesNotMatch(css, /body\.mit-leiste::after/, 'nichts dunkelt den Inhalt unter der Leiste ab');
+  assert.match(css, /--glas: rgba\(\d+, \d+, \d+, 0\.3\d\);/, 'Leiste deutlich durchsichtig');
+  assert.match(css, /\n\.leiste\.klein \{ width: min\(calc\(100% - 24px - env\(safe-area-inset-left\) - env\(safe-area-inset-right\)\), 292px\); \}/);
+  assert.match(css, /\.leiste\.klein button span \{ max-height: 0; opacity: 0; \}/);
+  assert.match(css, /\.leiste:has\(button\.gedrueckt\) \.leiste-pille::before \{ transform: scale\(1\.06, 1\.12\);/, 'das Glas schwillt an seinem Platz (eigenes Kind, Codex v46)');
+  assert.doesNotMatch(css, /\.leiste-pille \{[^}]*\bscale:/);
+  // Hinter der Leiste wird der Inhalt gedämpft, damit die weiße Beschriftung auch über Weiß lesbar bleibt
+  assert.match(css, /\n\.leiste \{[^}]*backdrop-filter: blur\(14px\) saturate\(180%\) contrast\(0\.62\) brightness\(0\.62\);/);
+  assert.match(app, /leiste5 = H\.leisteStand\(leiste5, Math\.min\(sek\.scrollTop, Math\.max\(0, sek\.scrollHeight - sek\.clientHeight\)\)\);/, 'Gummiband am Ende zählt wie das Ende');
+  assert.match(app, /leiste5 = \{ klein: false, lage: el\('ansicht-' \+ a\)\.scrollTop \};\s*el\('leiste'\)\.classList\.remove\('klein'\);\s*if \(typeof S\.lichtFolgen === 'function'\) S\.lichtFolgen\(el\('ansicht-' \+ a\)\.scrollTop\);/, 'neue Ansicht: Leiste wieder groß, Licht passend');
+  assert.match(app, /if \(!ja && typeof S\.lichtFolgen === 'function'\) S\.lichtFolgen\(0\);/, 'abgemeldet: Licht zurück');
+  // Die Beschriftung bleibt für Vorleser am Knopf (nur optisch weg), die Reiter bleiben fünf
+  assert.strictEqual((html.slice(html.indexOf('<nav id="leiste"'), html.indexOf('</nav>')).match(/<span>[^<]+<\/span>/g) || []).length, 5);
+  // Logo im Kopf aus drei Teilen desselben Bildes, damit die Männchen wippen können; die Maße passen zum Bild
+  assert.match(html, /<span class="logo" role="img" aria-label="SATE"><i class="figur figur-1"><\/i><i class="figur figur-2"><\/i><i class="schriftzug"><\/i><\/span>/);
+  const { breite, hoehe, pixel } = pngLesen('docs/bilder/logo.png');
+  assert.deepStrictEqual([breite, hoehe], [558, 128], 'bei einem neuen Logo die Schnittstellen in style.css (.logo) neu messen');
+  const spalteLeer = (x) => { for (let y = 0; y < hoehe; y++) if (pixel[(y * breite + x) * 4 + 3] > 20) return false; return true; };
+  assert.ok(spalteLeer(74) && spalteLeer(181), 'die Schnitte liegen in den Lücken zwischen Männchen, Männchen und Schriftzug');
+  assert.match(css, /\.logo \.figur-1 \{ width: calc\(var\(--lh\) \* 74 \/ 128\); \}/);
+  assert.match(css, /\.logo \.figur-2 \{ width: calc\(var\(--lh\) \* 107 \/ 128\); background-position: calc\(var\(--lh\) \* -74 \/ 128\) 0; \}/);
+  assert.match(css, /\.logo \.schriftzug \{ width: calc\(var\(--lh\) \* 377 \/ 128\); background-position: calc\(var\(--lh\) \* -181 \/ 128\) 0; \}/);
+  assert.strictEqual(74 + 107 + 377, breite);
+  // Bewegung: Energie aus Tippen und Scrollen (hilfen.js), Schleife läuft nur, solange Energie da ist; Listener passiv
+  assert.match(gesten, /const B = H\.BEWEGUNG;/);
+  assert.match(gesten, /if \(energie <= B\.ENERGIE_RUHE\) return ruhen\(\);/);
+  assert.match(gesten, /if \(!\(menge > 0\) \|\| ruhig\(\) \|\| document\.hidden \|\| typeof window\.requestAnimationFrame !== 'function'\) return;/);
+  assert.match(gesten, /document\.addEventListener\('scroll', \(ev\) => \{[\s\S]{0,900}\}, \{ capture: true, passive: true \}\);/);
+  assert.match(gesten, /while \(blitze\.childElementCount >= 6\) blitze\.firstElementChild\.remove\(\);/, 'Blitze stapeln sich nicht');
+  assert.match(gesten, /b\.addEventListener\('animationend', \(\) => b\.remove\(\), \{ once: true \}\);\s*setTimeout\(\(\) => b\.remove\(\), BLITZ_WEG_MS\);/, 'räumt sich auch ohne Animationsende weg');
+  // Licht erreicht das volle Aufleuchten (0,62 × 1,6 bleibt unter 1)
+  assert.match(css, /opacity: calc\(var\(--o\) \* \(1 \+ var\(--boost\) \* 0\.6\)\);/);
+  for (const m of css.matchAll(/\n\.licht-\d \{ --o: ([\d.]+);/g)) assert.ok(Number(m[1]) * 1.6 <= 1, 'Deckkraft läuft nicht in die Grenze');
+  assert.match(gesten, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(document\.hidden\) ruhen\(\); \}\);/);
+  ['BEWEGUNG', 'scrollTritt', 'energieNach', 'phaseSchritt', 'figurLage', 'parallaxe', 'leisteStand'].forEach((n) => assert.match(hilfen, new RegExp('\\b' + n + '\\b[,\\s]')));
+  // Abschaltbar: bei „Bewegung reduzieren“ steht das Licht, kein Blitz; unter einem offenen Blatt pausiert das Driften
+  const ruhe = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce) {'));
+  assert.match(ruhe, /\.licht i \{ animation: none; \}\s*\.blitze \{ display: none; \}/);
+  assert.match(css, /body:has\(dialog\[open\]\) \.licht i \{ animation-play-state: paused; \}/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {
