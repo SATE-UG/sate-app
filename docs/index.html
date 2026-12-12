@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <title>SATE</title>
   <meta name="description" content="SATE-Team-App">
-  <!-- Immer dunkel wie die SATE-Slides: schwarzer Grund, dunkelgraue Karten, ein helles Blau als einzige Akzentfarbe -->
+  <!-- Immer dunkel wie die SATE-Slides und Daves Event-App: schwarzer Grund mit weichem Licht, Bedienelemente aus Glas, ein helles Blau als einzige Akzentfarbe -->
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
   <!-- iOS: als App vom Home-Bildschirm starten -->
@@ -20,6 +20,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <!-- Schrift der Überschriften früh laden (liegt im Repo, kein fremder Server), sonst springt der Titel beim ersten Start -->
+  <link rel="preload" href="schrift/archivo-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -194,7 +196,7 @@
     <footer class="fuss">Trink SATE!<img class="herz" src="bilder/herz.png" alt="" width="20" height="20"></footer>
   </main>
 
-  <!-- Untere Leiste mit den fünf Ansichten: schwebende Glas-Kapsel, die helle Pille zeigt die gewählte (läuft beim Wischen mit) -->
+  <!-- Untere Leiste mit den fünf Ansichten: schwebende Glas-Kapsel, der Daumen aus hellerem Glas zeigt die gewählte (läuft beim Wischen mit) -->
   <div id="safe-probe" class="safe-probe" aria-hidden="true"></div>
   <nav id="leiste" class="leiste" role="tablist" aria-label="Ansichten" hidden>
     <span class="leiste-pille" aria-hidden="true"></span>

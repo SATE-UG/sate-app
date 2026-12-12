@@ -113,7 +113,7 @@ test('PWA: iOS-Kopfzeilen in index.html', () => {
   assert.match(lies('docs/style.css'), /env\(safe-area-inset-top\)/, 'Abstand oben (Notch im Querformat, ältere Installationen)');
 });
 
-test('PWA: SATE-Look (schwarz, Systemschrift, Courier New als Akzent, eine Akzentfarbe, Icons deckend)', () => {
+test('PWA: SATE-Look (schwarz, Systemschrift, Archivo für Überschriften, eine Akzentfarbe, Glas seit v45, Icons deckend)', () => {
   const h = lies('docs/index.html');
   const css = lies('docs/style.css');
   const m = JSON.parse(lies('docs/manifest.webmanifest'));
@@ -122,7 +122,14 @@ test('PWA: SATE-Look (schwarz, Systemschrift, Courier New als Akzent, eine Akzen
   assert.match(h, /<meta name="theme-color" content="#000000">/);
   // deckend schwarz: black-translucent lässt unter iOS 26 unten einen Streifen frei (Mark 2026-11-08)
   assert.match(h, /<meta name="apple-mobile-web-app-status-bar-style" content="black">/);
-  assert.match(css, /font-family: "Courier New", Courier, monospace;/, 'Courier New bleibt für die Überschriften');
+  // Seit v45 Überschriften in Archivo wie in Daves Event-App (bis v44 Courier New); die Schrift liegt im Repo, mit Lizenz
+  assert.match(css, /@font-face \{\s*font-family: "Archivo";\s*src: url\(schrift\/archivo-variable\.woff2\) format\("woff2"\);/);
+  assert.match(css, /--marke: "Archivo", "Helvetica Neue", Arial, sans-serif;/);
+  assert.match(css, /\n\.titel \{\s*font-family: var\(--marke\);/, 'Überschriften in der Markenschrift');
+  assert.doesNotMatch(css, /font-family:[^;]*Courier/, 'kein Courier mehr im Stil');
+  assert.match(h, /<link rel="preload" href="schrift\/archivo-variable\.woff2" as="font" type="font\/woff2" crossorigin>/);
+  assert.ok(fs.existsSync(path.join(WURZEL, 'docs/schrift/Archivo-OFL.txt')), 'Lizenz der Schrift liegt dabei');
+  assert.ok(fs.statSync(path.join(WURZEL, 'docs/schrift/archivo-variable.woff2')).size < 120000, 'Schrift bleibt klein');
   const body = /\nbody \{([^}]*)\}/.exec(css)[1];
   assert.match(body, /font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;/, 'Fließtext in Systemschrift');
   // Seit v28: helles Blau als Akzent (nur Antippbares, Auswahl, Diagramm), Orange nur als Warnfarbe, kein Gelb mehr
@@ -130,10 +137,31 @@ test('PWA: SATE-Look (schwarz, Systemschrift, Courier New als Akzent, eine Akzen
   assert.match(css, /--warn: #FFB340;/);
   assert.doesNotMatch(css + lies('docs/ansichten.js'), /E8C547|232, 197, 71/i, 'kein Gelb mehr fest im Code');
   assert.match(css, /font-variant-numeric: tabular-nums/);
-  // Glas (Leiste, Rückmeldung, Rückfrage): Unschärfe ausgeschrieben, Safari nimmt -webkit-backdrop-filter nicht aus einer Variable
-  assert.match(css, /\n\.leiste \{[^}]*-webkit-backdrop-filter: saturate\(180%\) blur\(22px\);\s*backdrop-filter: saturate\(180%\) blur\(22px\);/, 'Reiterleiste als Glas');
+  // Glas (seit v45 wie in Daves Event-App: Leiste, Kopf-Knöpfe, Blatt, Rückmeldung, Rückfrage): Unschärfe ausgeschrieben,
+  // Safari nimmt -webkit-backdrop-filter nicht aus einer Variable
+  const glasRegel = (sel) => { const m = new RegExp('\\n' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}').exec(css); assert.ok(m, sel); return m[1]; };
+  for (const sel of ['.leiste', '.kopf .rund', '.blatt', '.toast', '.dialog']) {
+    const r = glasRegel(sel);
+    const mit = /-webkit-backdrop-filter: (blur\(\d+px\) saturate\(\d+%\)[^;]*);\s*backdrop-filter: ([^;]+);/.exec(r);
+    assert.ok(mit, sel + ' als Glas');
+    assert.strictEqual(mit[1], mit[2], sel + ': beide Schreibweisen gleich');
+    assert.match(r, /background: var\(--glas(-blatt|-hinweis)?\);/, sel + ': durchscheinende Fläche');
+  }
+  assert.match(css, /--glas: rgba\(\d+, \d+, \d+, 0\.\d+\);/);
   assert.doesNotMatch(css, /backdrop-filter: var\(/, 'keine Variable im backdrop-filter');
-  assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/, 'Glas abschaltbar');
+  // Abschaltbar: „Transparenz reduzieren“ macht alle Glasflächen deckend; ohne backdrop-filter sind sie fast deckend
+  const ruhig = css.slice(css.indexOf('@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {'));
+  assert.ok(ruhig.length > 200, 'Rückfall auch bei „Kontrast erhöhen“ (Safari auf dem iPhone kennt die andere Abfrage nicht)');
+  assert.match(ruhig, /\.leiste, \.kopf \.rund, \.ziehen, \.toast, \.dialog, \.blatt \{ -webkit-backdrop-filter: none; backdrop-filter: none; \}/, 'Glas abschaltbar');
+  assert.match(ruhig, /\.blatt \{ background: var\(--fest\); \}/);
+  assert.match(css, /@supports not \(\(-webkit-backdrop-filter: blur\(1px\)\) or \(backdrop-filter: blur\(1px\)\)\) \{/, 'Rückfall ohne Unschärfe');
+  // Licht hinter dem Glas: nur Verläufe, fest, ohne Bewegung; der Grund liegt am html, der body ist durchsichtig
+  assert.match(css, /\nbody::before \{[^}]*position: fixed;[^}]*z-index: -1;[^}]*radial-gradient\(/);
+  assert.match(body, /background: transparent;/);
+  assert.match(glasRegel('html'), /background: var\(--grund\);/);
+  // Kopf dunkelt ab, sobald gescrollt ist (app.js setzt die Klasse am body)
+  assert.match(lies('docs/app.js'), /document\.body\.classList\.toggle\('gescrollt', offen && sek\.scrollTop > GESCROLLT_AB_PX\);/);
+  assert.match(css, /body\.gescrollt \.kopf, body\.gescrollt \.app-kopf \{ background-color: rgba\(0, 0, 0, 0\.84\); \}/);
   assert.match(h, /<span class="leiste-pille" aria-hidden="true"><\/span>/, 'Pille hinter dem gewählten Reiter');
   // Kleiner Titel im Kopf (nur Zierde, Vorleser haben die Überschrift), Rückfrage mit Titel und Erklärung
   assert.match(h, /<p id="kopf-titel" class="kopf-titel" aria-hidden="true"><\/p>/);

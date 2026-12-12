@@ -1,7 +1,7 @@
 // Service Worker: hält die App-Hülle im Cache, damit die App schnell (und ohne Netz) startet.
 // Die Schnittstelle (script.google.com, POST) läuft immer übers Netz, nie aus dem Cache.
 // Nach JEDER Änderung an Dateien in docs/ VERSION hochzählen, sonst bleibt auf den iPhones die alte Fassung.
-const VERSION = 'v44';
+const VERSION = 'v45';
 const CACHE = 'sate-huelle-' + VERSION;
 const HUELLE = [
   './',
@@ -25,6 +25,7 @@ const HUELLE = [
   'bilder/herz.png',
   'bilder/pfeil.png',
   'bilder/auswahl.svg',
+  'schrift/archivo-variable.woff2',
 ];
 
 self.addEventListener('install', (ev) => {

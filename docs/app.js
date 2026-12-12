@@ -35,6 +35,7 @@
     el('teilen').hidden = !ja;
     document.body.classList.toggle('mit-leiste', ja);
     document.documentElement.classList.toggle('mit-leiste', ja);
+    if (!ja) document.body.classList.remove('gescrollt');
     untenPruefen();
     if (!ja) eingabe.focus();
   }
@@ -151,15 +152,20 @@
 
   /**
    * Kleiner Titel im Kopf, sobald die große Überschrift der aktuellen Ansicht weggescrollt ist (wie „Large Title“ bei
-   * iOS): Name des Reiters, blendet ein und aus.
+   * iOS): Name des Reiters, blendet ein und aus. Seit v45 dazu `gescrollt` am body, sobald die Ansicht nicht mehr ganz
+   * oben steht: Der Kopf dunkelt ab und der Inhalt blendet darunter weich aus (style.css), ganz oben bleibt das Licht frei.
    */
   const TITEL_AB_PX = 38;
+  const GESCROLLT_AB_PX = 2;
   function kopfTitel() {
     const k = el('kopf-titel');
     const sek = el('ansicht-' + Z.ansicht);
-    const zeigen = !!sek && !el('app').hidden && sek.scrollTop > TITEL_AB_PX;
-    if (zeigen) k.textContent = el('reiter-' + Z.ansicht).textContent.trim();
+    const offen = !!sek && !el('app').hidden;
+    const zeigen = offen && sek.scrollTop > TITEL_AB_PX;
+    const name = zeigen ? el('reiter-' + Z.ansicht).textContent.trim() : '';
+    if (zeigen && k.textContent !== name) k.textContent = name; // nicht bei jedem Scroll-Ereignis neu setzen
     k.classList.toggle('sichtbar', zeigen);
+    document.body.classList.toggle('gescrollt', offen && sek.scrollTop > GESCROLLT_AB_PX);
   }
   S.kopfTitel = kopfTitel;
 

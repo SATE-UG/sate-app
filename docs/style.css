@@ -1,23 +1,41 @@
-/* SATE-App: schwarzer Grund, iOS-Systemschrift. Seit v43 flach (Mark: weg von den Kacheln, „Domino-Bausteine“): Inhalte
-   stehen direkt auf dem Grund, große Zahlen, Diagramme über die volle Breite, Listen mit feinen Linien; die Klasse
-   `.karte` ist seitdem ein Abschnitt ohne Kasten. Flächen haben nur noch Bedienelemente (Felder, Chips, Leiste, Blätter). Marke: Logo, „Trink SATE!“ mit Herz, Überschriften
-   in Courier New wie auf den Event-Slides („**Hallo** Mark“).
+/* SATE-App: schwarzer Grund mit weichem Licht dahinter, iOS-Systemschrift. Seit v45 im Glas-Look von iOS 26 wie
+   Daves Event-App (events.trinksate.de, Brand-Kit v0.1): Glas tragen nur Bedienelemente (Leiste, runde Knöpfe,
+   Umschalter, Chips, Felder, Knöpfe, Hinweis-Karten, Blätter, Rückfrage, Rückmeldung), nie der Inhalt. Seit v43 flach
+   (Mark: weg von den Kacheln, „Domino-Bausteine“): Zahlen, Diagramme und Listen stehen direkt auf dem Grund; die Klasse
+   `.karte` ist ein Abschnitt ohne Kasten. Marke: Logo, „Trink SATE!“ mit Herz, Überschriften in Archivo (breit, erstes
+   Wort fett: „**Hallo** Mark“), bis v44 Courier New.
    Farben (seit v28): eine Akzentfarbe, ein helles Blau, nur für Antippbares, Auswahl und die Linie im Diagramm. Zustände
    haben eigene Farben: Grün = gut, Orange = bald/jetzt bestellen, Rot = Fehler und Storno. Primärknöpfe bleiben weiß.
-   Kontraste (WCAG AA, gerechnet): Grau #98989F auf #1C1C1E 5,9:1, auf #2C2C2E 4,8:1; Blau #5EB5FF auf #1C1C1E 7,7:1,
-   Schwarz auf Blau 9,5:1; Orange #FFB340 auf #1C1C1E 9,6:1; Rot #FF8F85 auf rotem Grund ≥ 5,2:1; Balken #7A7A80 auf
-   #1C1C1E 3,9:1 (Grafik ≥ 3:1). Trends: Grün #6CD38A auf #2C2C2E 7,5:1, Rot #FF8F85 auf #2C2C2E 6,3:1; die Richtung steht
-   zusätzlich als Vorzeichen da.
-   Material (seit v28, wie iOS 26): Leiste, Rückmeldung und Rückfrage sind Glas (durchscheinend, unscharf, helle Kante).
+   Kontraste (WCAG AA, gerechnet für die hellste Stelle des Lichts #161B22, in Klammern auf einem Feld dort): Grau #98989F
+   6,0:1 (4,5:1), Blau #5EB5FF 7,8:1 (5,9:1), Orange #FFB340 9,7:1, Grün #6CD38A 9,3:1, Rot #FF8F85 7,8:1; Balken #6C6C70
+   3,3:1, graue Teile, die auf einer Spur liegen (Kostenring, Verteilung, Vergleich), #7A7A80 gegen die Spur 3,0:1 (Grafik
+   ≥ 3:1). Auf dem Blatt (Glas, je nach Inhalt dahinter, geschätzt um #1D1D1F) liegen die Werte knapp
+   darunter (Grau 5,9:1). Die Richtung eines Trends steht zusätzlich als Vorzeichen da.
+   Material (seit v45): Flächen sind durchscheinendes Weiß (6 bis 17 %) mit feiner Kante; Leiste, Kopf-Knöpfe, Blatt,
+   Rückmeldung und Rückfrage dazu mit Unschärfe dahinter und Lichtkante. Ohne `backdrop-filter` und mit „Transparenz
+   reduzieren“ bzw. „Kontrast erhöhen“ werden sie deckend (Ende der Datei).
    Abstände für Notch und Home-Leiste (Safe Area). Statusleiste seit 2026-11-08 deckend schwarz (`black`): mit black-translucent
    macht iOS 26 das Fenster einer Home-Bildschirm-App zu kurz, unten bleibt ein schwarzer Streifen. */
+/* Archivo (variabel, Gewicht 100 bis 900, Breite 62 bis 125 %), Omnibus-Type, SIL OFL 1.1 (schrift/Archivo-OFL.txt).
+   Liegt im Repo (kein fremder Server), dieselbe Datei wie in Daves Event-App. */
+@font-face {
+  font-family: "Archivo";
+  src: url(schrift/archivo-variable.woff2) format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
 :root {
   --grund: #000000;
   --unter: #000000;        /* worauf ein Diagramm steht: der Grund, im Blatt die Blattfarbe (für den Rand um Punkte) */
-  --karte: #1C1C1E;
-  --karte-druck: #262628;  /* Karte, solange ein Finger darauf liegt */
-  --feld: #2C2C2E;
-  --feld-aktiv: #3A3A3C;
+  /* Dünnes Material: durchscheinendes Weiß statt fester Grautöne, damit das Licht dahinter durchkommt */
+  --karte: rgba(255, 255, 255, 0.06);        /* Hinweis-Karten, Anmelde-Karte */
+  --karte-druck: rgba(255, 255, 255, 0.11);  /* Karte, solange ein Finger darauf liegt */
+  --feld: rgba(255, 255, 255, 0.1);          /* Eingaben, Chips, Umschalter, Badges */
+  --feld-aktiv: rgba(255, 255, 255, 0.17);   /* Daumen im Umschalter, Pille der Leiste, gedrückt */
+  --knopf: rgba(255, 255, 255, 0.14);        /* Knopf ohne Gewicht (Kapsel aus Glas) */
+  --spur: rgba(255, 255, 255, 0.1);          /* Spur hinter Balken (Anteile, Break-even, Verteilung) */
+  --fest: #1C1C1E;                           /* deckende Fläche: Rückfall ohne Glas, „Transparenz reduzieren“ */
   --text: #ffffff;
   --leise: #98989F;
   --hell: #F2F2F7;         /* gewähltes Segment, gewählter Chip */
@@ -30,24 +48,31 @@
   --rot-weich: rgba(255, 92, 80, 0.15);
   --gruen: #6CD38A;
   --gruen-weich: rgba(108, 211, 138, 0.16);
-  --radius: 20px;
-  --radius-klein: 12px;
+  --radius: 22px;
+  --radius-klein: 14px;
+  --radius-blatt: 40px;    /* obere Ecken der Blätter (wie iOS 26) */
   /* Glas: durchscheinende Fläche mit Unschärfe dahinter, oben eine feine Lichtkante. Die Unschärfe selbst steht bei den
      Elementen ausgeschrieben: Safari nimmt -webkit-backdrop-filter nicht aus einer Variable. */
-  --glas: rgba(34, 34, 37, 0.78);
-  --glas-kante: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --glas: rgba(26, 26, 29, 0.55);            /* Leiste, Kopf-Knöpfe */
+  --glas-blatt: rgba(17, 17, 19, 0.64);      /* Blatt von unten */
+  --glas-hinweis: rgba(34, 34, 38, 0.66);    /* Rückfrage, Rückmeldung */
+  --glas-kante: inset 0 1px 0.5px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.06), inset 0 0 18px rgba(255, 255, 255, 0.05);
+  --glas-schatten: 0 8px 22px rgba(0, 0, 0, 0.32);
+  /* Lichtkante: ein 1 px breiter Ring mit Verlauf, als ::after ausgestanzt (Leiste, Rückfrage) */
+  --glas-licht: linear-gradient(140deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 28%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.2) 85%, rgba(255, 255, 255, 0.36));
+  --kante-fein: inset 0 0 0 0.5px rgba(255, 255, 255, 0.11);
   /* Bewegung: Loslassen federt leicht über, Blätter und Übergänge laufen weich aus (Kurve wie iOS-Sheets) */
   --feder: cubic-bezier(0.34, 1.45, 0.64, 1);
   --sanft: cubic-bezier(0.32, 0.72, 0, 1);
   /* Untere Leiste: Höhe der Kapsel, Abstand zum unteren Rand (über der Home-Leiste), zusammen der Platz, den sie braucht */
-  --leiste-h: 62px;
+  --leiste-h: 60px;
   --unten: max(calc(env(safe-area-inset-bottom) - 14px), 10px);
   --leiste: calc(var(--leiste-h) + var(--unten));
   /* Seitenränder angemeldet: mindestens 16 px plus Safe Area, auf breiten Bildschirmen Inhalt mittig mit höchstens 520 px */
   --rand-l: max(calc(16px + env(safe-area-inset-left)), calc(50vw - 260px));
   --rand-r: max(calc(16px + env(safe-area-inset-right)), calc(50vw - 260px));
   --schrift: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --marke: "Courier New", Courier, monospace;
+  --marke: "Archivo", "Helvetica Neue", Arial, sans-serif;
   color-scheme: dark;
 }
 
@@ -69,7 +94,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
-  background: var(--grund);
+  background: transparent; /* der Grund liegt am html, dazwischen das Licht (body::before) */
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   font-size: 17px;
@@ -79,6 +104,20 @@ body {
   touch-action: pan-x pan-y;
   padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
            calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+/* Licht hinter dem Glas (seit v45): drei weiche, dunkle Flächen fest hinter allem, kühl mit einem Hauch der
+   Akzentfarbe. Erst damit sieht man, dass Leiste, Knöpfe und Blätter durchscheinen. Bewusst ohne Bewegung und ohne
+   Filter (nur Verläufe): ruhig und billig zu zeichnen. Hellste Stelle #161B22, Text bleibt gut lesbar. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(78% 36% at 6% 17%, rgba(120, 150, 190, 0.18), rgba(120, 150, 190, 0) 72%),
+    radial-gradient(84% 40% at 106% 50%, rgba(150, 152, 165, 0.15), rgba(150, 152, 165, 0) 70%),
+    radial-gradient(74% 30% at 22% 98%, rgba(105, 130, 170, 0.17), rgba(105, 130, 170, 0) 72%);
 }
 /* Angemeldet: feste Hülle in Bildschirmhöhe, die Seite selbst scrollt nicht. Kopf und Stand-Zeile stehen oben, die
    Tab-Bar unten (fixed); dazwischen die vier Ansichten nebeneinander (siehe „Ansichten“ unten). */
@@ -137,29 +176,35 @@ button, .art-kachel {
 .kopf {
   position: relative;
   flex: none;
-  min-height: 36px;
-  margin: 0 0 4px;
-  padding: calc(8px + env(safe-area-inset-top)) var(--rand-r) 0 var(--rand-l); /* deckende Statusleiste: oben 0 */
+  min-height: 40px;
+  margin: 0;
+  padding: calc(8px + env(safe-area-inset-top)) var(--rand-r) 6px var(--rand-l); /* deckende Statusleiste: oben 0 */
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 body:not(.mit-leiste) .kopf { display: none; }
-.logo { display: block; height: 22px; width: auto; }
+/* Sobald die Ansicht gescrollt ist (app.js setzt `gescrollt`), dunkeln Kopf und Stand-Zeile ab und der Inhalt blendet
+   darunter weich aus (.ziehen-platz::before); ganz oben bleibt der Kopf frei über dem Licht */
+.kopf, .app-kopf { transition: background-color 0.25s ease; }
+body.gescrollt .kopf, body.gescrollt .app-kopf { background-color: rgba(0, 0, 0, 0.84); }
+.logo { display: block; height: 24px; width: auto; }
 .kopf-knoepfe { display: flex; gap: 10px; }
 /* Kleiner Titel in der Mitte, sobald die große Überschrift der Ansicht weggescrollt ist (wie „Large Title“ bei iOS, app.js) */
 .kopf-titel {
   position: absolute;
   left: 50%;
-  bottom: 0;
-  height: 36px;
+  bottom: 6px;
+  height: 40px;
   display: grid;
   place-items: center;
   margin: 0;
   font-family: var(--marke);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 750;
+  font-stretch: 108%;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   opacity: 0;
   transform: translate(-50%, 6px);
@@ -169,13 +214,13 @@ body:not(.mit-leiste) .kopf { display: none; }
 .kopf-titel.sichtbar { opacity: 1; transform: translate(-50%, 0); }
 
 .rund {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: var(--karte);
+  background: var(--feld);
   box-shadow: var(--glas-kante);
   color: var(--text);
   cursor: pointer;
@@ -183,10 +228,17 @@ body:not(.mit-leiste) .kopf { display: none; }
   appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
-.rund .icon { width: 18px; height: 18px; }
-/* 36 px sichtbar, Tippfläche trotzdem 44 px (Apple-Mindestgröße) */
+.rund .icon { width: 19px; height: 19px; }
+/* 40 px sichtbar, Tippfläche trotzdem 44 px (Apple-Mindestgröße) */
 .rund { position: relative; }
-.rund::after { content: ""; position: absolute; inset: -4px; }
+.rund::after { content: ""; position: absolute; inset: -2px; }
+/* Im Kopf echtes Glas: Unschärfe dahinter und ein weicher Schatten (im Blatt liegt der Knopf schon auf Glas) */
+.kopf .rund {
+  background: var(--glas);
+  -webkit-backdrop-filter: blur(14px) saturate(160%) brightness(1.08);
+  backdrop-filter: blur(14px) saturate(160%) brightness(1.08);
+  box-shadow: var(--glas-kante), var(--glas-schatten);
+}
 .rund.gedrueckt { background: var(--feld-aktiv); transform: scale(0.9); }
 .rund:disabled { cursor: default; }
 .rund:disabled .icon { animation: drehen 0.9s linear infinite; }
@@ -194,25 +246,27 @@ body:not(.mit-leiste) .kopf { display: none; }
 
 .stand { margin: 0 0 8px; font-size: 13px; color: var(--leise); min-height: 1.4em; font-variant-numeric: tabular-nums; }
 
-/* Überschriften im Slide-Stil: Courier New, erstes Wort fett („**Hallo** Mark“) – nur hier und in der Fußzeile */
+/* Überschriften in Archivo, breit gestellt, erstes Wort fett und der Rest leichter („**Hallo** Mark“) – nur hier, im
+   kleinen Titel im Kopf, im Titel der Blätter und in der Fußzeile */
 .titel {
-  font-family: "Courier New", Courier, monospace;
-  font-size: 30px;
-  font-weight: 400;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-family: var(--marke);
+  font-size: min(32px, 8.6vw);
+  font-weight: 500;
+  font-stretch: 110%;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
   margin: 0 0 18px;
   overflow-wrap: anywhere;
 }
-.titel strong, h2 strong { font-weight: 700; }
-/* Der normale Schnitt von Courier New ist auf Schwarz haarfein: ein Hauch Kontur macht ihn lesbar, fett bleibt unverändert */
-.titel, h2 { -webkit-text-stroke: 0.35px currentColor; }
-.titel strong, h2 strong, .blatt-titel, .dialog-titel, .klapp-h2 { -webkit-text-stroke: 0; }
+.titel strong { font-weight: 800; }
+h2 strong { font-weight: 750; }
 h2 {
   font-family: var(--marke);
-  font-size: 22px;
-  font-weight: 400;
+  font-size: 21px;
+  font-weight: 500;
+  font-stretch: 108%;
   line-height: 1.2;
+  letter-spacing: -0.012em;
   margin: 44px 0 12px;
 }
 /* Kleine Gruppen-Überschrift (Kanäle, Top 10) */
@@ -313,7 +367,7 @@ h2 {
 .geld { margin: 18px 0 0; }
 .geld-zeile { display: grid; grid-template-columns: 74px minmax(0, 1fr) 76px; align-items: center; gap: 8px; min-height: 26px; font-size: 13px; }
 .geld-name { color: var(--leise); white-space: nowrap; }
-.geld-spur { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--karte); }
+.geld-spur { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--spur); }
 .geld-teil { display: block; height: 100%; min-width: 3px; }
 .geld-ein { background: var(--akzent); border-radius: 5px; }
 .geld-wert { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -327,7 +381,7 @@ h2 {
 .be-karte .be-zahl { margin: 6px 0 16px; font-size: 15px; line-height: 1.3; color: var(--leise); font-variant-numeric: tabular-nums; }
 .be-zahl strong { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 .be-karte .be { margin: 0 0 8px; }
-.be-karte .be-spur { background: var(--karte); }
+.be-karte .be-spur { background: var(--spur); }
 .gleichung { display: flex; align-items: flex-end; gap: 10px; margin: 8px 0 0; }
 .gl-teil { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .gl-wert { font-size: min(22px, 5.6vw); font-weight: 700; white-space: nowrap; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
@@ -360,20 +414,19 @@ h2 {
 /* Suchfeld wie in iOS: Kapsel, Lupe links, rechts ein runder Knopf zum Leeren (nur wenn etwas drinsteht) */
 .such-feld { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
 .such-icon { position: absolute; left: 13px; width: 18px; height: 18px; color: var(--leise); pointer-events: none; }
-.suche { flex: 1; min-width: 0; min-height: 44px; padding: 10px 40px 10px 38px; border-radius: 999px; background-color: var(--karte); }
+.suche { flex: 1; min-width: 0; min-height: 44px; padding: 10px 40px 10px 38px; border-radius: 999px; }
 .suche::-webkit-search-cancel-button, .suche::-webkit-search-decoration { -webkit-appearance: none; }
 .such-leer { position: absolute; right: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
   background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.such-leer .icon { width: 18px; height: 18px; padding: 4px; border-radius: 50%; background: rgba(235, 235, 245, 0.26); color: var(--karte); stroke-width: 3; }
+.such-leer .icon { width: 18px; height: 18px; padding: 4px; border-radius: 50%; background: rgba(235, 235, 245, 0.3); color: #000000; stroke-width: 3; }
 .such-leer.gedrueckt { opacity: 0.5; }
 .such-leer:focus-visible { outline: 2px solid var(--akzent); outline-offset: -6px; }
 .sortierung { flex: none; width: auto; max-width: 52%; min-height: 44px; padding: 8px 32px 8px 15px; font-size: 16px; border-radius: 999px;
-  background-color: var(--karte); background-position: right 14px center; }
-.filter-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--rand-r)) 10px calc(-1 * var(--rand-l)); padding: 2px var(--rand-r) 6px var(--rand-l);
+  background-position: right 14px center; }
+.filter-chips { display: flex; gap: 8px; overflow-x: auto; margin: -3px calc(-1 * var(--rand-r)) 10px calc(-1 * var(--rand-l)); padding: 5px var(--rand-r) 6px var(--rand-l); /* oben Platz für den Fokusring */
   scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; }
 .filter-chips::-webkit-scrollbar { display: none; }
-.filter-chips .chip { flex: none; background: var(--karte); }
-.filter-chips .chip[aria-pressed="true"] { background: var(--hell); color: #000000; }
+.filter-chips .chip { flex: none; }
 #kunden-inhalt > h2:first-child, #kunden-inhalt > .h2-zeile:first-child { margin-top: 0; }
 h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px 0 8px; }
 .rang-zahlen .trend { margin-top: 1px; }
@@ -385,9 +438,9 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 
 /* Offene Rechnungen aus Lexware (seit v41): ruhige Zeile „Offen“ auf dem Start, Überfälliges in Rot (Zustand, nicht
    antippbar), im Blatt und im Kunden-Blatt Zeilen wie die Kundenliste; in der Kundenliste ein kleines rotes „überfällig“ */
-.offen-karte { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 44px; padding: 16px 0; border: 0; border-top: 0.5px solid var(--linie);
-  border-bottom: 0.5px solid var(--linie); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.offen-karte.gedrueckt { opacity: 0.6; }
+.offen-karte { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 44px; padding: 14px 16px; border: 0; border-radius: var(--radius);
+  background: var(--karte); box-shadow: var(--kante-fein); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.offen-karte.gedrueckt { background: var(--karte-druck); transform: scale(0.98); }
 .offen-karte:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .offen-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .offen-wert { margin-top: 4px; font-size: 22px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -401,10 +454,10 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .hinweis.offen-fuss { margin: 10px 0 0; font-size: 13px; }
 .liste > li.beleg-summe .zeile-wert { color: var(--text); }
 
-/* Hinweis-Karte (z. B. Jahresinventur): Rahmen in der Akzentfarbe, Symbol, Text, Pfeil */
-.hinweis-karte { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 0; border: 0; border-top: 0.5px solid var(--linie);
-  border-bottom: 0.5px solid var(--linie); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.hinweis-karte.gedrueckt { opacity: 0.6; }
+/* Hinweis-Karte (z. B. Jahresinventur): dünnes Material mit feiner Kante, Symbol in der Akzentfarbe, Text, Pfeil */
+.hinweis-karte { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 0; border-radius: var(--radius);
+  background: var(--karte); box-shadow: var(--kante-fein); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.hinweis-karte.gedrueckt { background: var(--karte-druck); transform: scale(0.98); }
 .hinweis-karte:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .hinweis-symbol { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--akzent); }
 .hinweis-symbol .icon { width: 22px; height: 22px; }
@@ -447,7 +500,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .nebenzeile { font-size: 13px; color: var(--leise); margin-top: 3px; overflow-wrap: anywhere; }
 .nebenzeile.warnung { color: var(--warn); }
 
-.anteil { height: 4px; border-radius: 2px; background: var(--feld); margin-top: 10px; overflow: hidden; }
+.anteil { height: 4px; border-radius: 2px; background: var(--spur); margin-top: 10px; overflow: hidden; }
 .anteil-fuell { height: 100%; min-width: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.9); }
 
 .badge {
@@ -469,8 +522,8 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 /* Hinweise: der freundliche Satz zum Bestand direkt unter den Kacheln, die übrigen aus dem Sheet klein und dezent */
 .notiz { display: flex; align-items: flex-start; gap: 8px; margin: -2px 0 16px; font-size: 13px; line-height: 1.4; color: var(--leise); }
 .notiz-icon { width: 16px; height: 16px; margin-top: 1px; }
-.info-karte { display: grid; grid-template-columns: 16px 1fr; gap: 10px; margin-top: 24px; padding: 12px 14px; background: transparent;
-  box-shadow: inset 0 0 0 1px var(--linie); }
+.info-karte { display: grid; grid-template-columns: 16px 1fr; gap: 10px; margin-top: 24px; padding: 14px 16px; border-radius: var(--radius);
+  background: var(--karte); box-shadow: var(--kante-fein); }
 .info-icon { width: 16px; height: 16px; margin-top: 1px; color: var(--leise); }
 .info-titel { font-size: 12px; font-weight: 600; color: var(--leise); text-transform: uppercase; letter-spacing: 0.06em; margin: 1px 0 4px; }
 .hinweise { list-style: none; margin: 0; padding: 0; }
@@ -487,7 +540,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .skelett-gruppe { display: grid; gap: 12px; margin: 0 0 12px; }
 .skelett, .skelett-reihe::before, .skelett-reihe::after {
   border-radius: var(--radius);
-  background: linear-gradient(90deg, var(--karte) 0%, #262628 50%, var(--karte) 100%);
+  background: linear-gradient(90deg, var(--karte) 0%, rgba(255, 255, 255, 0.12) 50%, var(--karte) 100%);
   background-size: 200% 100%;
   animation: glanz 1.4s ease-in-out infinite;
 }
@@ -514,7 +567,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; }
 
-/* Segmented Control (iOS): Kapsel mit grauem Daumen hinter dem gewählten Segment (weiß bleibt dem Primärknopf). Die Knöpfe werden bei jeder Wahl neu
+/* Segmented Control (iOS 26): Kapsel aus Glas mit einem Daumen aus hellerem Glas hinter dem gewählten Segment (weiß bleibt dem Primärknopf). Die Knöpfe werden bei jeder Wahl neu
    gebaut; damit der Daumen trotzdem gleitet, gibt ansichten.js die Anzahl (--n), die alte (--von) und die neue Stelle
    (--auf) mit, und der Daumen läuft per Animation von alt nach neu. */
 .segment {
@@ -523,28 +576,29 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   margin: 0 0 12px;
   border-radius: 999px;
-  background: var(--karte);
+  background: var(--feld);
+  box-shadow: var(--kante-fein);
 }
 .segment::before {
   content: '';
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px - (var(--n, 2) - 1) * 2px) / var(--n, 2));
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px - (var(--n, 2) - 1) * 2px) / var(--n, 2));
   border-radius: 999px;
-  background: #636366;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  background: var(--feld-aktiv);
+  box-shadow: var(--glas-kante), 0 2px 8px rgba(0, 0, 0, 0.28);
   transform: translateX(calc(var(--auf, 0) * (100% + 2px)));
   animation: segment-gleiten 0.32s var(--sanft);
 }
 @keyframes segment-gleiten { from { transform: translateX(calc(var(--von, var(--auf, 0)) * (100% + 2px))); } }
 .segment button {
   position: relative;
-  min-height: 34px;
+  min-height: 36px;
   padding: 4px 6px;
   border: 0;
   border-radius: 999px;
@@ -560,7 +614,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
   -webkit-tap-highlight-color: transparent;
 }
 .segment button.gedrueckt { opacity: 0.6; }
-.segment button::after { content: ''; position: absolute; inset: -5px 0; } /* Tippfläche 44 px hoch */
+.segment button::after { content: ''; position: absolute; inset: -4px 0; } /* Tippfläche 44 px hoch */
 .segment button[aria-pressed="true"] { font-weight: 600; }
 .segment button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
 
@@ -581,7 +635,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .diagramm .gitter { stroke: var(--linie); stroke-width: 1; }
 .diagramm .achse { stroke: rgba(255, 255, 255, 0.24); stroke-width: 1; }
 /* Monate: Balkenpaare Vorjahr (grau, links) | Dieses Jahr (hell, rechts); gewählter Monat in der Akzentfarbe mit heller Spalte.
-   Kontraste: #6C6C70 auf #1C1C1E 3,2:1, #D1D1D6 auf #1C1C1E 11:1 (Grafik ≥ 3:1). */
+   Kontraste: siehe Kopf der Datei (Grafik ≥ 3:1). */
 .diagramm .spalte { fill: transparent; transition: fill 0.2s ease; }
 .diagramm .gewaehlt .spalte { fill: rgba(255, 255, 255, 0.05); }
 .diagramm .balken-vorjahr { fill: #6C6C70; transition: fill 0.2s ease; }
@@ -695,7 +749,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .rang-titel .badge, .rang-titel .trend { margin-left: 8px; vertical-align: 1px; }
 .chevron.klein { margin-left: -2px; }
 /* „neu“ bleibt neutral grau wie alle Badges: die Akzentfarbe gehört dem, was man antippen kann */
-.knopf.mehr-knopf { min-height: 44px; margin: -4px 0 12px; font-size: 15px; background: transparent; color: var(--akzent); }
+.knopf.mehr-knopf { min-height: 44px; margin: -4px 0 12px; font-size: 15px; background: transparent; box-shadow: none; color: var(--akzent); }
 .knopf.mehr-knopf.gedrueckt { background: transparent; opacity: 0.5; }
 
 /* Ranglisten: Kanäle (mit Anteil) und Top 10 Kunden (mit Platz) */
@@ -735,11 +789,11 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .schritt-punkt { width: 18px; height: 6px; border-radius: 3px; background: var(--feld-aktiv); }
 .schritt-punkt.fertig { background: var(--gruen); }
 .verteilung { margin-top: 14px; }
-.verteilung-balken { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--feld); gap: 2px; }
+.verteilung-balken { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--spur); gap: 2px; }
 .vt-teil { display: block; height: 100%; min-width: 3px; }
 .vt-0 { background: #F2F2F7; }
 .vt-1 { background: #AEAEB2; }
-.vt-2 { background: #6C6C70; }
+.vt-2 { background: #7A7A80; }
 .vt-3 { background: var(--akzent); }
 .verteilung-legende { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--leise); }
 .verteilung-legende li { display: inline-flex; align-items: center; gap: 6px; }
@@ -803,8 +857,8 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
   -webkit-appearance: none;
   appearance: none;
 }
-.klapp-kopf { padding: 16px 0; border-top: 0.5px solid var(--linie); border-bottom: 0.5px solid var(--linie); background: none; }
-button.klapp-kopf.gedrueckt { opacity: 0.6; }
+.klapp-kopf { padding: 14px 16px; border-radius: var(--radius); background: var(--karte); box-shadow: var(--kante-fein); }
+button.klapp-kopf.gedrueckt { background: var(--karte-druck); transform: scale(0.98); }
 .klapp-kopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .klapp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .klapp-titel { font-size: 16px; font-weight: 600; }
@@ -835,7 +889,7 @@ button.klapp-kopf.gedrueckt { opacity: 0.6; }
 }
 .ort-wahl.gesetzt { color: var(--text); }
 
-/* Eingaben: graue Fläche statt Rahmen */
+/* Eingaben: dünnes Material mit feiner Kante statt Rahmen */
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { padding: 0; }
 .feld { margin: 0 0 18px; }
@@ -851,6 +905,7 @@ input, select, textarea {
   border: 0;
   border-radius: var(--radius-klein);
   background-color: var(--feld);
+  box-shadow: var(--kante-fein);
   color: var(--text);
   -webkit-appearance: none;
   appearance: none;
@@ -887,7 +942,8 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--feld);
+  background: var(--knopf);
+  box-shadow: var(--glas-kante);
   color: var(--text);
   cursor: pointer;
   -webkit-appearance: none;
@@ -913,6 +969,7 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
   border: 0;
   border-radius: 999px;
   background: var(--feld);
+  box-shadow: var(--kante-fein);
   color: var(--text);
   font: inherit;
   font-size: 15px;
@@ -924,7 +981,7 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
 }
 .chip::after { content: ''; position: absolute; inset: -5px 0; } /* Tippfläche 44 px hoch */
 .chip.gedrueckt { transform: scale(0.95); }
-.chip[aria-pressed="true"] { background: var(--hell); color: #000000; }
+.chip[aria-pressed="true"] { background: var(--hell); box-shadow: none; color: #000000; }
 .chip:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .chip:disabled { opacity: 0.45; }
 /* Zuletzt eingetragen */
@@ -942,19 +999,19 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
   gap: 10px;
   min-height: 58px;
   padding: 8px;
-  border-radius: 14px;
+  border-radius: 18px;
   color: var(--text);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .art.gedrueckt .art-kachel { transform: scale(0.96); background-color: var(--karte); }
-.art-symbol { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--karte);
-  transition: background-color 0.15s ease; }
+.art-symbol { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--feld);
+  box-shadow: var(--glas-kante); transition: background-color 0.15s ease; }
 .art-kachel .icon { width: 20px; height: 20px; color: var(--text); transition: color 0.15s ease; }
 .art-texte { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .art-name { font-size: min(14px, 3.6vw); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .art-kurz { font-size: 12px; line-height: 1.25; color: var(--leise); overflow-wrap: anywhere; }
-.art input:checked + .art-kachel .art-symbol { background: var(--akzent); }
+.art input:checked + .art-kachel .art-symbol { background: var(--akzent); box-shadow: none; }
 .art input:checked + .art-kachel .art-symbol .icon { color: #000000; }
 /* Gewählt: nur diese Art ist hinterlegt (seit v43 ohne Kästen um die anderen) */
 .art input:checked + .art-kachel { background: var(--akzent-weich); }
@@ -963,7 +1020,7 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
 .art input:disabled + .art-kachel { opacity: 0.5; }
 .art-text { margin: 12px 0 16px; }
 
-/* Knöpfe: Kapseln wie in iOS 26, Primär weiß gefüllt, sonst grau */
+/* Knöpfe: Kapseln wie in iOS 26, Primär weiß gefüllt, sonst Glas mit Lichtkante */
 .knopf {
   width: 100%;
   min-height: 50px;
@@ -977,21 +1034,22 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
   font-weight: 600;
   border: 0;
   border-radius: 999px;
-  background: var(--feld);
+  background: var(--knopf);
+  box-shadow: var(--glas-kante);
   color: var(--text);
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
-.knopf.gedrueckt { background: var(--feld-aktiv); transform: scale(0.97); }
-.knopf.haupt { background: var(--text); color: #000000; }
+.knopf.gedrueckt { background: rgba(255, 255, 255, 0.22); transform: scale(0.97); }
+.knopf.haupt { background: var(--text); box-shadow: var(--glas-schatten); color: #000000; }
 .knopf.haupt.gedrueckt { background: #D1D1D6; }
 .knopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .knopf:disabled { opacity: 0.45; cursor: default; }
-.knopf.haupt:disabled { background: var(--feld); color: var(--leise); opacity: 1; }
+.knopf.haupt:disabled { background: var(--feld); box-shadow: var(--kante-fein); color: var(--leise); opacity: 1; }
 .knopf.klein { width: auto; min-height: 36px; padding: 0 16px; font-size: 15px; flex: none; }
-.knopf.storno-knopf { min-height: 44px; margin-right: -8px; padding: 0 8px; background: transparent; color: var(--akzent); font-weight: 500; }
+.knopf.storno-knopf { min-height: 44px; margin-right: -8px; padding: 0 8px; background: transparent; box-shadow: none; color: var(--akzent); font-weight: 500; }
 /* Abmelden: kleiner, gedimmter Textlink ganz unten in der Übersicht */
 .abmelden-zeile { text-align: center; margin: 12px 0 0; }
 .text-link {
@@ -1033,7 +1091,7 @@ form .fehler { margin: 16px 0; }
 .logo-gross { display: block; height: 60px; width: auto; margin: 0 auto 28px; }
 .anmelden .titel { margin-bottom: 8px; }
 .untertitel { font-size: 16px; color: var(--leise); text-wrap: balance; }
-.anmelden-karte { padding: 20px; background: var(--karte); border-radius: var(--radius); }
+.anmelden-karte { padding: 20px; background: var(--karte); border-radius: 26px; box-shadow: var(--kante-fein), var(--glas-schatten); }
 .anmelden-karte .hinweis { margin: 10px 0 18px; }
 #code {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -1090,11 +1148,12 @@ form .fehler { margin: 16px 0; }
   justify-content: center;
   gap: 4px;
   font-family: var(--marke);
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 750;
+  font-stretch: 108%;
   color: var(--leise);
 }
-.herz { height: 18px; width: auto; margin-top: -3px; }
+.herz { height: 17px; width: auto; margin-top: -2px; }
 
 /* Angemeldet: schwarzer Grund auch dort, wo iOS 26.0 unter dem sichtbaren Bereich eine Lücke lässt; die Leiste schwebt. */
 html.mit-leiste { background: var(--grund); }
@@ -1102,9 +1161,10 @@ html.mit-leiste { background: var(--grund); }
 html.luecke-unten { --unten: 10px; }
 .safe-probe { position: fixed; top: 0; left: 0; width: 0; height: 0; padding-top: env(safe-area-inset-top); visibility: hidden; pointer-events: none; }
 
-/* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26): schwebende Glas-Kapsel mit Symbol + Text. Hinter dem gewählten
-   Reiter liegt eine helle Pille, die beim Wischen zwischen den Ansichten mitläuft (--pos = 0 … 4, setzt app.js).
-   Der Inhalt läuft unter der Leiste durch und blendet nach unten weich aus (body::after). */
+/* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26, seit v45 echtes Glas wie in Daves Event-App): schwebende Kapsel
+   mit Symbol + Text. Hinter dem gewählten Reiter liegt ein Daumen aus hellerem Glas, der beim Wischen zwischen den
+   Ansichten mitläuft (--pos = 0 … 4, setzt app.js). Der Inhalt läuft sichtbar unter der Leiste durch; ein leichter
+   Schatten nach unten (body::after) hält die Beschriftung lesbar, auch wenn Helles darunter liegt. */
 body.mit-leiste::after {
   content: '';
   position: fixed;
@@ -1112,8 +1172,8 @@ body.mit-leiste::after {
   right: 0;
   bottom: 0;
   z-index: 9;
-  height: calc(var(--leiste) + 40px);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.84) 55%, rgba(0, 0, 0, 0) 100%);
+  height: calc(var(--leiste) + 28px);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.42) 60%, rgba(0, 0, 0, 0) 100%);
   pointer-events: none;
 }
 .leiste {
@@ -1131,9 +1191,22 @@ body.mit-leiste::after {
   padding: 4px;
   border-radius: calc(var(--leiste-h) / 2);
   background: var(--glas);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
-  backdrop-filter: saturate(180%) blur(22px);
-  box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(16px) saturate(170%) brightness(1.08);
+  backdrop-filter: blur(16px) saturate(170%) brightness(1.08);
+  box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.42);
+}
+/* Lichtkante der Leiste: ein 1 px breiter Ring mit Verlauf, per Maske ausgestanzt */
+.leiste::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--glas-licht);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 .leiste-pille {
   position: absolute;
@@ -1142,7 +1215,8 @@ body.mit-leiste::after {
   left: 4px;
   width: calc((100% - 8px) / 5);
   border-radius: calc(var(--leiste-h) / 2 - 4px);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--feld-aktiv);
+  box-shadow: var(--glas-kante);
   transform: translate3d(calc(var(--pos, 0) * 100%), 0, 0);
   pointer-events: none;
 }
@@ -1159,7 +1233,7 @@ body.mit-leiste::after {
   border: 0;
   border-radius: calc(var(--leiste-h) / 2 - 4px);
   background: transparent;
-  color: var(--leise);
+  color: rgba(235, 235, 245, 0.74); /* heller als der Nebentext: muss auch über hellem Inhalt hinter dem Glas lesbar sein */
   font: inherit;
   font-size: 10px;
   font-weight: 600;
@@ -1169,7 +1243,7 @@ body.mit-leiste::after {
   appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
-.leiste .icon { width: 24px; height: 24px; transition: transform 0.45s var(--feder); }
+.leiste .icon { width: 23px; height: 23px; transition: transform 0.45s var(--feder); }
 .leiste button.gedrueckt .icon { transform: scale(0.84); transition-duration: 0.09s; }
 .leiste button[aria-selected="true"] { color: var(--text); }
 .leiste button[aria-selected="true"] .icon { stroke-width: 2.1; }
@@ -1192,11 +1266,11 @@ body.mit-leiste::after {
   align-items: flex-start;
   gap: 10px;
   padding: 13px 18px;
-  border-radius: 24px;
-  background: rgba(46, 46, 49, 0.94);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
-  backdrop-filter: saturate(180%) blur(22px);
-  box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.55);
+  border-radius: 26px;
+  background: var(--glas-hinweis);
+  -webkit-backdrop-filter: blur(24px) saturate(170%) brightness(1.08);
+  backdrop-filter: blur(24px) saturate(170%) brightness(1.08);
+  box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.5);
   color: var(--text);
   font-size: 15px;
   font-weight: 500;
@@ -1208,7 +1282,8 @@ body.mit-leiste::after {
 .toast-text { min-width: 0; overflow-wrap: anywhere; }
 .toast .nebenzeile { color: var(--leise); font-weight: 400; }
 
-/* Blatt von unten (Kunden- und Lager-Details): volle Breite, oben abgerundet, Inhalt scrollt für sich. Auf, zu und
+/* Blatt von unten (Kunden- und Lager-Details): volle Breite, oben mit 40 px abgerundet, seit v45 dunkles Glas (die
+   App scheint unscharf durch), Inhalt scrollt für sich. Auf, zu und
    Zurückfedern bewegt kern.js (Web Animations), nach unten ziehen schließt (gesten.js). Der dunkle Hintergrund blendet
    ein, beim Ziehen mit dem Weg aus (--dunkel) und beim Schließen ganz aus. */
 .blatt {
@@ -1220,28 +1295,30 @@ body.mit-leiste::after {
   margin: 0 auto;
   padding: 0;
   border: 0;
-  border-radius: 28px 28px 0 0;
-  background: var(--karte);
+  border-radius: var(--radius-blatt) var(--radius-blatt) 0 0;
+  background: var(--glas-blatt);
+  -webkit-backdrop-filter: blur(30px) saturate(160%) brightness(1.06);
+  backdrop-filter: blur(30px) saturate(160%) brightness(1.06);
   color: var(--text);
   font: inherit;
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5), var(--glas-kante);
   overflow: hidden;
-  --unter: var(--karte);
+  --unter: #141416; /* ungefähr der Ton des Glases: Rand um Punkte im Diagramm */
 }
 .blatt[open] { display: flex; flex-direction: column; }
-.blatt::backdrop { background: rgba(0, 0, 0, 0.6); opacity: var(--dunkel, 1); animation: blenden 0.3s ease-out; }
+.blatt::backdrop { background: rgba(0, 0, 0, 0.45); opacity: var(--dunkel, 1); animation: blenden 0.3s ease-out; }
 .blatt.geht::backdrop { animation: ausblenden 0.24s ease-in forwards; }
 /* Kopf: hier zieht der Finger immer das Blatt (nie den Inhalt), oben der Griff */
 .blatt-kopf { flex: none; position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-  padding: 22px 20px 2px 20px; touch-action: none; }
-/* Der Inhalt blendet beim Scrollen unter dem Kopf aus */
+  padding: 26px 20px 4px 20px; touch-action: none; }
+/* Der Inhalt blendet beim Scrollen unter dem Kopf aus (im Ton des Glases, deckt nie ganz) */
 .blatt-kopf::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; z-index: 1; height: 12px; pointer-events: none;
-  background: linear-gradient(to bottom, var(--karte), rgba(28, 28, 30, 0)); }
-.blatt-kopf::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, 0.26); }
-.blatt-titel { margin: 4px 0 0; font-family: var(--schrift); font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word;
-  -webkit-hyphens: auto; hyphens: auto; }
+  background: linear-gradient(to bottom, rgba(17, 17, 19, 0.4), rgba(17, 17, 19, 0)); }
+.blatt-kopf::before { content: ''; position: absolute; top: 9px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.blatt-titel { margin: 5px 0 0; font-family: var(--marke); font-size: 23px; font-weight: 750; font-stretch: 106%; line-height: 1.15; letter-spacing: -0.015em;
+  overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .blatt-titel:focus { outline: none; }
-.blatt .rund { background: var(--feld); flex: none; }
+.blatt .rund { flex: none; }
 .blatt-inhalt {
   /* Nicht „flex: 1“: mit Basis 0 fällt der Inhalt in Safari (iPhone) auf null Höhe zusammen, weil das Blatt selbst keine
      feste Höhe hat. So ist der Inhalt so hoch wie nötig und schrumpft erst an der Höchstgrenze des Blatts (dann scrollt er). */
@@ -1277,16 +1354,16 @@ body.mit-leiste::after {
   max-width: 320px;
   padding: 22px 20px 16px;
   border: 0;
-  border-radius: 30px;
-  background: rgba(44, 44, 47, 0.93);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
-  backdrop-filter: saturate(180%) blur(22px);
+  border-radius: 34px;
+  background: var(--glas-hinweis);
+  -webkit-backdrop-filter: blur(30px) saturate(170%) brightness(1.08);
+  backdrop-filter: blur(30px) saturate(170%) brightness(1.08);
   color: var(--text);
   font: inherit;
-  box-shadow: var(--glas-kante), 0 20px 60px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--glas-kante), 0 20px 60px rgba(0, 0, 0, 0.55);
 }
 .dialog[open] { animation: auf 0.32s var(--sanft); }
-.dialog::backdrop { background: rgba(0, 0, 0, 0.5); animation: blenden 0.2s ease-out; }
+.dialog::backdrop { background: rgba(0, 0, 0, 0.42); animation: blenden 0.2s ease-out; }
 .dialog-titel { margin: 0 0 6px; font-family: var(--schrift); font-size: 17px; font-weight: 600; line-height: 1.3; }
 .dialog p { margin: 0; white-space: pre-line; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .dialog-titel:focus, .dialog p:focus { outline: none; }
@@ -1295,8 +1372,8 @@ body.mit-leiste::after {
 .dialog-knoepfe #dialog-nein { order: -1; }
 .dialog.gestapelt .dialog-knoepfe { grid-auto-flow: row; }
 .dialog.gestapelt .dialog-knoepfe #dialog-nein { order: 0; }
-.dialog-knoepfe .knopf:not(.haupt):not(.gefahr) { background: rgba(120, 120, 128, 0.32); }
-.knopf.gefahr { background: rgba(255, 92, 80, 0.22); color: var(--rot); }
+.dialog-knoepfe .knopf:not(.haupt):not(.gefahr) { background: rgba(140, 140, 150, 0.3); }
+.knopf.gefahr { background: rgba(255, 92, 80, 0.22); box-shadow: var(--kante-fein); color: var(--rot); }
 .knopf.gefahr.gedrueckt { background: rgba(255, 92, 80, 0.34); }
 
 /* Banner oben: „Offline, du siehst den gespeicherten Stand“ (grau) und „Neue Version da“ (Akzentfarbe, ein Knopf) */
@@ -1317,7 +1394,7 @@ body.mit-leiste::after {
   animation: rein 0.22s ease-out;
 }
 .banner .icon { width: 18px; height: 18px; }
-.offline-banner { background: var(--feld); color: var(--leise); }
+.offline-banner { background: var(--feld); box-shadow: var(--kante-fein); color: var(--leise); }
 .update-banner {
   background: var(--akzent-weich);
   color: var(--akzent);
@@ -1528,9 +1605,11 @@ span.anteil, span.anteil-fuell { display: block; }
 /* Ziehen zum Aktualisieren: runder Knopf mit Pfeil oben über der Ansicht (dreht sich bis zur Schwelle), beim Laden ein
    Kreisel. Den Inhalt bewegt nur das native Gummiband von iOS, nicht wir. */
 .ziehen-platz { position: relative; height: 0; z-index: 5; }
-/* Weiche Kante oben (wie der Scroll-Rand von iOS 26): der Inhalt blendet unter dem Kopf aus, kein harter Schnitt */
-.ziehen-platz::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; pointer-events: none;
-  background: linear-gradient(to bottom, var(--grund), rgba(0, 0, 0, 0)); }
+/* Weiche Kante oben (wie der Scroll-Rand von iOS 26): der Inhalt blendet unter dem Kopf aus, kein harter Schnitt. Nur
+   wenn gescrollt ist; ganz oben bleibt das Licht frei (im selben Ton wie der abgedunkelte Kopf) */
+.ziehen-platz::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 18px; pointer-events: none; opacity: 0;
+  transition: opacity 0.25s ease; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0)); }
+body.gescrollt .ziehen-platz::before { opacity: 1; }
 .ziehen {
   position: absolute;
   top: 0;
@@ -1542,9 +1621,11 @@ span.anteil, span.anteil-fuell { display: block; }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--feld);
+  background: var(--glas-hinweis);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
   color: var(--leise);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--glas-kante), 0 4px 14px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
 .ziehen .icon { width: 20px; height: 20px; transform: rotate(var(--drehung, 0deg)); transition: color 0.15s ease; }
@@ -1580,10 +1661,9 @@ span.anteil, span.anteil-fuell { display: block; }
   .rangliste:has(.anteil) .rang-zahlen { min-width: 0; }
 }
 
-/* „Transparenz reduzieren“ (iOS-Bedienungshilfen): Glas wird deckend */
 /* Gewinn und Kosten (v40): Monate als Balken Umsatz (hell) und Kosten (grau) mit dem Gewinn als Linie in der
    Akzentfarbe, Ring der sonstigen Kosten nach Kategorie, Break-even als Balken mit Strich, Wareneinkauf gegen
-   Abfüllungen, auf dem Start eine feine Gewinnlinie in der Kachel. Grau #6C6C70 auf #1C1C1E 3,2:1 (Grafik ≥ 3:1). */
+   Abfüllungen, auf dem Start eine feine Gewinnlinie in der Kachel. Kontraste der grauen Teile: siehe Kopf der Datei. */
 .dash-bild { margin: 0 0 12px; }
 .dash-bild .legende { margin-bottom: 4px; }
 .diagramm .gm-umsatz { fill: #D1D1D6; }
@@ -1598,21 +1678,21 @@ span.anteil, span.anteil-fuell { display: block; }
 .diagramm .gm-jetzt { fill: var(--akzent); font-weight: 700; }
 .ring-zeile { display: flex; align-items: center; gap: 16px; margin: 2px 0 14px; padding: 0 8px; }
 .diagramm.ring { flex: none; width: 112px; }
-.diagramm .ring-grund { fill: none; stroke: var(--feld); stroke-width: 14; }
+.diagramm .ring-grund { fill: none; stroke: var(--spur); stroke-width: 14; }
 .diagramm .ring-teil { fill: none; stroke-width: 14; }
 .diagramm .ring-wert { fill: var(--text); font-size: 15px; font-weight: 700; }
 .diagramm .ring-text { font-size: 11px; }
 .kat-0 { background: var(--akzent); stroke: var(--akzent); }
 .kat-1 { background: #F2F2F7; stroke: #F2F2F7; }
 .kat-2 { background: #AEAEB2; stroke: #AEAEB2; }
-.kat-3 { background: #6C6C70; stroke: #6C6C70; }
+.kat-3 { background: #7A7A80; stroke: #7A7A80; }
 .ring-legende { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .ring-legende li { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .ring-legende .vt-punkt { flex: none; }
 .ring-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ring-anteil { flex: none; font-size: 13px; color: var(--leise); font-variant-numeric: tabular-nums; }
 .be { margin: -8px 8px 16px; }
-.be-spur { position: relative; height: 10px; border-radius: 5px; background: var(--feld); }
+.be-spur { position: relative; height: 10px; border-radius: 5px; background: var(--spur); }
 .be-fuellung { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: #D1D1D6; }
 .be-fuellung.gut { background: var(--gruen); }
 .be-marke { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
@@ -1621,18 +1701,37 @@ span.anteil, span.anteil-fuell { display: block; }
 .vb { margin: 0 8px 12px; }
 .vb-zeile { display: grid; grid-template-columns: 82px minmax(0, 1fr) 76px; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; }
 .vb-name { color: var(--leise); white-space: nowrap; }
-.vb-spur { height: 8px; border-radius: 4px; background: var(--feld); overflow: hidden; }
+.vb-spur { height: 8px; border-radius: 4px; background: var(--spur); overflow: hidden; }
 .vb-fuellung { display: block; height: 100%; border-radius: 4px; }
 .vb-0 { background: #D1D1D6; }
-.vb-1 { background: #6C6C70; }
+.vb-1 { background: #7A7A80; }
 .vb-wert { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .diagramm.spark { margin: 6px 0 2px; }
 .diagramm .spark-linie { fill: none; stroke: var(--akzent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .diagramm .spark-null { stroke: rgba(255, 255, 255, 0.24); stroke-width: 1; stroke-dasharray: 2 2; }
 .diagramm .spark-punkt { fill: var(--akzent); }
 
-@media (prefers-reduced-transparency: reduce) {
-  .leiste, .toast, .dialog { background: #222225; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Rückfall: Kann der Browser keine Unschärfe hinter Flächen, würde Glas den Inhalt dahinter scharf durchzeigen und
+   Text darauf unlesbar machen. Dann sind die Glasflächen fast deckend. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .leiste, .kopf .rund, .ziehen { background: rgba(28, 28, 30, 0.94); }
+  .kopf .rund.gedrueckt { background: #3A3A3C; }
+  .toast, .dialog { background: rgba(38, 38, 41, 0.97); }
+  .blatt { background: rgba(22, 22, 24, 0.98); }
+}
+/* „Transparenz reduzieren“ und „Kontrast erhöhen“ (Bedienungshilfen): Glas wird deckend, das Licht hinter dem Inhalt
+   entfällt. Safari auf dem iPhone wertet `prefers-reduced-transparency` bisher nicht aus (WebKit-Fehler 175497, Hinweis
+   aus der Codex-Prüfung v45, nicht am Gerät nachgestellt), `prefers-contrast: more` („Kontrast erhöhen“) schon; deshalb
+   gilt der Block für beides. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .leiste, .kopf .rund, .ziehen, .toast, .dialog, .blatt { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .leiste, .kopf .rund, .ziehen { background: #222225; }
+  .kopf .rund.gedrueckt { background: #3A3A3C; }
+  .toast, .dialog { background: #2A2A2D; }
+  .blatt { background: var(--fest); }
+  .blatt-kopf::after { background: linear-gradient(to bottom, var(--fest), rgba(28, 28, 30, 0)); }
+  body::before { display: none; }
+  body.mit-leiste::after { height: calc(var(--leiste) + 40px); background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.84) 55%, rgba(0, 0, 0, 0) 100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1695,7 +1794,7 @@ span.anteil, span.anteil-fuell { display: block; }
   font: inherit; font-size: 12px; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .person.gedrueckt .person-kreis { transform: scale(0.92); }
 .person:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 12px; }
-.person-kreis { position: relative; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--karte); color: var(--text);
+.person-kreis { position: relative; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--feld); box-shadow: var(--glas-kante); color: var(--text);
   font-size: 18px; font-weight: 600; transition: transform 0.35s var(--feder); }
 .person.offen .person-kreis { box-shadow: 0 0 0 2px var(--grund), 0 0 0 3.5px var(--akzent); }
 .person.ueber .person-kreis { box-shadow: 0 0 0 2px var(--grund), 0 0 0 3.5px var(--rot); }
@@ -1706,8 +1805,6 @@ span.anteil, span.anteil-fuell { display: block; }
 .person.offen .person-name, .person.ueber .person-name { color: var(--text); }
 /* Blatt „Aufgaben“ und Formular */
 .aufgaben-blatt .filter-chips { margin-left: -20px; margin-right: -20px; padding-left: 20px; padding-right: 20px; }
-.aufgaben-blatt .filter-chips .chip { background: var(--feld); }
-.aufgaben-blatt .filter-chips .chip[aria-pressed="true"] { background: var(--hell); }
 .chip-zahl { margin-left: 6px; font-size: 13px; font-weight: 600; opacity: 0.6; font-variant-numeric: tabular-nums; }
 .knopf.aufgabe-neu { margin: 16px 0 4px; }
 .chips-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1720,9 +1817,9 @@ span.anteil, span.anteil-fuell { display: block; }
 #eintragen-aufgabe:not(:empty) { margin: 0 0 12px; }
 /* Mitteilungen (seit v44): Hinweis auf dem Start mit Kreuz zum Wegtippen, im Blatt eine leise Zeile mit Schalter */
 .push-hinweis { position: relative; margin: 20px 0 0; }
-.push-hinweis .hinweis-karte { margin: 0; padding-right: 48px; }
+.push-hinweis .hinweis-karte { margin: 0; padding-right: 54px; }
 .push-hinweis .hinweis-karte:disabled { opacity: 0.5; }
-.rund.push-spaeter { position: absolute; right: 0; top: 50%; margin-top: -18px; background: none; box-shadow: none; color: var(--leise); }
+.rund.push-spaeter { position: absolute; right: 6px; top: 50%; margin-top: -20px; background: none; box-shadow: none; color: var(--leise); }
 .push-spaeter .icon { width: 18px; height: 18px; }
 .hinweis.push-zeile { display: flex; align-items: center; gap: 8px; margin: 22px 0 0; font-size: 13px; line-height: 1.35; }
 .push-zeile > span { flex: 1; min-width: 0; }
