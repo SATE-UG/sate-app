@@ -905,6 +905,19 @@
   }
 
   /**
+   * Daumen der unteren Leiste bei ungleich breiten Reitern (seit v50: zwei breite, das schmale Plus, zwei breite).
+   * `pos` = Stellung der Ansichten 0 … 4 (beim Wischen mit Nachkommastellen). Liefert Anteile für style.css:
+   * links davon liegen `lw` breite Reiter und `lp` vom Plus, die Breite ist `bw` Reiter plus `bp` Plus.
+   */
+  function pilleLage(pos) {
+    const p = istZahl(pos) ? Math.min(4, Math.max(0, pos)) : 0;
+    if (p <= 1) return { lw: p, lp: 0, bw: 1, bp: 0 };
+    if (p <= 2) return { lw: p, lp: 0, bw: 2 - p, bp: p - 1 };
+    if (p <= 3) return { lw: 2, lp: p - 2, bw: p - 2, bp: 3 - p };
+    return { lw: p - 1, lp: 1, bw: 1, bp: 0 };
+  }
+
+  /**
    * Untere Leiste: klein (nur Symbole) erst, wenn die Ansicht ganz unten angekommen ist; sonst groß (seit v48, Mark:
    * so wirkt es in Daves Event-App, v46 und v47 schrumpften schon beim Scrollen nach unten). `lage` = scrollTop, `ende`
    * = größter Scrollweg der Ansicht. Klein ab LEISTE_ENDE_PX vor dem Ende (auch im Gummiband darüber hinaus), wieder
@@ -3145,7 +3158,7 @@
     forderungenDaten, offeneBelege, faelligText, centFormat, summeFormat,
     aufgabenDaten, aufgabeFrist, aufgabenOrdnen, aufgabenSicht, aufgabePruefen, aufgabeAenderung, aufgabeTage, initiale, MAX_AUFGABE_ZEICHEN, MAX_AUFGABE_NOTIZ,
     base64urlBytes, pushStand,
-    BEWEGUNG, scrollTritt, energieNach, parallaxe, leisteStand,
+    BEWEGUNG, scrollTritt, energieNach, parallaxe, leisteStand, pilleLage,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = hilfen;
   else wurzel.SATE_HILFEN = hilfen;

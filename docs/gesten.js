@@ -12,7 +12,7 @@
   const Z = S.zustand;
 
   const ZIEH_SCHWELLE_PX = 70; // ab so weit (nach dem Gummiband) lädt Loslassen neu
-  const ZIEH_HALTEN_PX = 56;   // so weit unten steht der Kreisel, solange geladen wird
+  const ZIEH_HALTEN_PX = 56;   // Stellung des Zeichens, solange geladen wird (weiter wandert es auch beim Ziehen nicht)
   const ZIEH_MIN_MS = 500;     // Kreisel mindestens so lange zeigen (sonst flackert es)
 
   const leiste = S.el('ansichten');
@@ -38,7 +38,8 @@
     zeiger.classList.toggle('feder', !!mitFeder);
     zeiger.hidden = !(weg > 0) && !ziehLaedt;
     zeiger.style.opacity = String(ziehLaedt ? 1 : Math.min(weg / ZIEH_SCHWELLE_PX, 1));
-    zeiger.style.transform = 'translate3d(0, ' + Math.max(weg / 2 - 18, -18) + 'px, 0)';
+    // Seit v50 steht das Zeichen im Kopf: Es gleitet von oben an seinen Platz und bleibt dort, auch wenn weiter gezogen wird
+    zeiger.style.transform = 'translate3d(0, ' + Math.max(Math.min(weg, ZIEH_HALTEN_PX) / 2 - 18, -18) + 'px, 0)';
     zeiger.style.setProperty('--drehung', Math.round(Math.min(weg / ZIEH_SCHWELLE_PX, 1) * 180) + 'deg');
     const bereit = weg >= ZIEH_SCHWELLE_PX;
     if (bereit && !zeiger.classList.contains('bereit') && !ziehLaedt && !mitFeder) S.haptik(); // Schwelle erreicht: ein Tippen

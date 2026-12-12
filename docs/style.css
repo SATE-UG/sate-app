@@ -641,15 +641,7 @@ h3.gruppe { font-size: 13px; font-weight: 600; color: var(--leise); margin: 22px
 .segment button[aria-pressed="true"] { font-weight: 600; }
 .segment button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
 
-/* Verkäufe: Diagramm-Karte (SVG aus ansichten.js), oben rechts Pfeile zum Blättern */
-.diagramm-karte { position: relative; }
-.monat-schritte { position: absolute; top: 0; right: 0; display: flex; gap: 8px; }
-.monat-schritte .rund { background: var(--feld); }
-.monat-schritte .rund:disabled { opacity: 0.35; }
-/* Pfeile zum Blättern: derselbe gezeichnete Pfeil wie in den Zeilen, hell, nach links bzw. rechts */
-.monat-schritte .chevron { margin: 0; border-color: var(--text); }
-.monat-schritte .pfeil-links { transform: translateX(2px) rotate(-135deg); }
-.monat-schritte .pfeil-rechts { transform: translateX(-2px) rotate(45deg); }
+/* Verkäufe: Diagramm-Karte (SVG aus ansichten.js); seit v50 ohne Pfeile zum Blättern */
 .balken-info { padding: 0 0 6px; min-height: 118px; }
 .info-wert { margin: 4px 0 2px; font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .diagramm { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
@@ -1002,14 +994,20 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
 .chip[aria-pressed="true"] { background: var(--hell); box-shadow: none; color: #000000; }
 .chip:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .chip:disabled { opacity: 0.45; }
+/* Blatt „Alle Zahlen“ (seit v50): Themen als Chips oben (reichen wie im Blatt üblich bis an den Rand), am Ende
+   zugeklappt „So wird gerechnet“ mit den Sätzen zur Rechnung */
+.dash-themen { margin: 0 -20px 14px; padding: 5px 20px 6px; }
+.rw-knopf.dash-rechnung-knopf { margin: 18px 0 0; }
+.dash-rechnung .dash-fuss { margin: 10px 0 0; }
 /* Gewählter Kanal in den Zahlen (seit v49): Chip mit Kreuz zum Abwählen, steht bei den Jahren */
 .chip-weg { display: inline-flex; align-items: center; gap: 6px; padding-right: 10px; }
 .chip-weg .icon { width: 14px; height: 14px; stroke-width: 2.6; }
 /* Zuletzt eingetragen */
 #zuletzt-inhalt h2 { margin-top: 28px; }
 
-/* Art als Kacheln: Symbol links, Name und Kurztext rechts (zwei Spalten) */
-.arten { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 8px; margin: 0 -8px; }
+/* Art als Kacheln: Symbol links, Name und Kurztext rechts (zwei Spalten). Seit v50 wieder jede Art als eigene Kachel
+   im Milchglas der Karten (Mark: ohne Kästen war nicht klar, dass man die Arten antippen kann). */
+.arten { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .art { position: relative; margin: 0; min-width: 0; }
 .art input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; pointer-events: none; }
 .art-kachel {
@@ -1017,16 +1015,18 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
-  min-height: 58px;
-  padding: 8px;
+  gap: 8px;
+  min-height: 62px;
+  padding: 10px 8px;
   border-radius: 18px;
+  background: var(--karte);
+  box-shadow: var(--kante-fein), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   color: var(--text);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.art.gedrueckt .art-kachel { transform: scale(0.96); background-color: var(--karte); }
-.art-symbol { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--feld);
+.art.gedrueckt .art-kachel { transform: scale(0.96); background-color: var(--feld-aktiv); }
+.art-symbol { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--feld);
   box-shadow: var(--glas-kante); transition: background-color 0.15s ease; }
 .art-kachel .icon { width: 20px; height: 20px; color: var(--text); transition: color 0.15s ease; }
 .art-texte { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -1034,7 +1034,7 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
 .art-kurz { font-size: 12px; line-height: 1.25; color: var(--leise); overflow-wrap: anywhere; }
 .art input:checked + .art-kachel .art-symbol { background: var(--akzent); box-shadow: none; }
 .art input:checked + .art-kachel .art-symbol .icon { color: #000000; }
-/* Gewählt: nur diese Art ist hinterlegt (seit v43 ohne Kästen um die anderen) */
+/* Gewählt: diese Art ist in der Akzentfarbe hinterlegt */
 .art input:checked + .art-kachel { background: var(--akzent-weich); }
 
 .art input:focus-visible + .art-kachel { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -1188,7 +1188,7 @@ html.luecke-unten { --unten: 10px; }
 /* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26, seit v46 durchsichtiges Glas wie in Daves Event-App):
    schwebende Kapsel mit Symbol + Text. Der Inhalt läuft sichtbar und unscharf darunter durch, nichts dunkelt ihn ab.
    Hinter dem gewählten Reiter liegt ein Daumen aus hellerem Glas, der beim Wischen zwischen den Ansichten mitläuft
-   (--pos = 0 … 4, setzt app.js) und unter dem Finger anschwillt. Ist die Ansicht ganz unten angekommen, schrumpft
+   (Stellung 0 … 4, app.js setzt daraus --lw, --lp, --bw, --bp) und unter dem Finger anschwillt. Ist die Ansicht ganz unten angekommen, schrumpft
    die Leiste auf die Symbole (`.klein`, app.js; seit v48 erst am Seitenende, vorher schon beim Scrollen nach unten). */
 .leiste {
   position: fixed;
@@ -1196,11 +1196,13 @@ html.luecke-unten { --unten: 10px; }
   right: 0;
   bottom: var(--unten);
   z-index: 10;
-  width: min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)), 420px);
+  width: min(calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)), 440px);
   height: var(--leiste-h);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* Seit v50: Das Plus in der Mitte ist nur noch ein Zeichen und braucht wenig Platz (--plus), die vier Reiter sind dafür breiter */
+  --plus: 52px;
+  grid-template-columns: 1fr 1fr var(--plus) 1fr 1fr;
   padding: 4px;
   border-radius: calc(var(--leiste-h) / 2);
   background: var(--glas);
@@ -1215,7 +1217,7 @@ html.luecke-unten { --unten: 10px; }
   box-shadow: var(--glas-kante), 0 10px 30px rgba(0, 0, 0, 0.4);
   transition: width 0.45s var(--sanft);
 }
-.leiste.klein { width: min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)), 292px); }
+.leiste.klein { width: min(calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)), 292px); }
 /* Lichtkante der Leiste: ein 1 px breiter Ring mit Verlauf, per Maske ausgestanzt */
 .leiste::after {
   content: '';
@@ -1233,10 +1235,13 @@ html.luecke-unten { --unten: 10px; }
   position: absolute;
   top: 4px;
   bottom: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / 5);
+  /* Lage und Breite aus vier Anteilen, die app.js aus der Stellung der Ansichten setzt (H.pilleLage): so viele breite
+     Reiter (--lw) und so viel vom schmalen Plus (--lp) liegen links davon, die Breite ist anteilig Reiter (--bw) und
+     Plus (--bp). In Prozent der Leiste gerechnet, deshalb stimmt es auch, während die Leiste schrumpft oder wächst. */
+  --reiter: calc((100% - 8px - var(--plus)) / 4);
+  left: calc(4px + var(--reiter) * var(--lw, 0) + var(--plus) * var(--lp, 0));
+  width: calc(var(--reiter) * var(--bw, 1) + var(--plus) * var(--bp, 0));
   border-radius: calc(var(--leiste-h) / 2 - 4px);
-  transform: translate3d(calc(var(--pos, 0) * 100%), 0, 0);
   pointer-events: none;
 }
 /* Das Glas des Daumens ist ein eigenes Kind: So schwillt es unter dem Finger an seinem Platz an (eine Skalierung am
@@ -1284,10 +1289,12 @@ html.luecke-unten { --unten: 10px; }
 .leiste button[aria-selected="true"] { color: var(--text); }
 .leiste button[aria-selected="true"] .icon { stroke-width: 2.1; }
 .leiste button:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
-/* Eintragen: die Hauptaktion als Kreis in der Akzentfarbe mit Plus (seit v23) */
-.leiste .reiter-plus .icon { width: 30px; height: 30px; margin: -3px 0; padding: 5px; border-radius: 50%; background: var(--akzent); color: #000000;
-  stroke-width: 2.4; }
-.leiste .reiter-plus[aria-selected="true"] .icon { stroke-width: 2.6; }
+/* Eintragen: seit v50 ein schlichtes Plus ohne Kreis und ohne Beschriftung (Mark), in der Akzentfarbe, etwas größer und
+   kräftiger als die Symbole daneben; der Name bleibt für Vorleser am Knopf. Gewählt liegt der Daumen als fast runder Kreis dahinter. */
+.leiste .reiter-plus, .leiste .reiter-plus[aria-selected="true"] { color: var(--akzent); } /* hebt sich von den vier Bereichen ab: die eine Aktion in der Akzentfarbe */
+.leiste .reiter-plus .icon { width: 28px; height: 28px; stroke-width: 2.2; }
+.leiste .reiter-plus[aria-selected="true"] .icon { stroke-width: 2.4; }
+.leiste .reiter-plus span { position: absolute; width: 1px; height: 1px; max-height: none; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Rückmeldung über der Leiste: Glas wie die Leiste, kommt von unten herein */
 .toast {
@@ -1568,7 +1575,7 @@ html.luecke-unten { --unten: 10px; }
 }
 
 /* Seit v36 gibt es kein eigenes Dashboard mehr: Jedes Thema hat eine Zeile in seinem Reiter und öffnet ein Blatt nur
-   zu sich (ansichten.js: zahlenListe, S.zahlenZeigen). Die Tabellen und Listen oben sind dieselben geblieben. */
+   zu sich (ansichten.js: zahlenZeile, S.zahlenZeigen). Die Tabellen und Listen oben sind dieselben geblieben. */
 .dash-block { break-inside: avoid; }
 .dash-inhalt > .dash-fuss { margin-top: 10px; }
 /* Zeilen „Mehr Zahlen“ in den Reitern: Titel, darunter klein die Kernzahl */
@@ -1654,24 +1661,25 @@ span.anteil, span.anteil-fuell { display: block; }
   -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 body.gescrollt .ziehen-platz::before { opacity: 1; }
+/* Zeichen zum Aktualisieren: seit v50 in der Mitte des Kopfs zwischen Logo und Teilen (dort ist ganz oben nichts,
+   der kleine Titel kommt erst beim Scrollen) statt als Glas-Kreis über der Überschrift. Es gleitet beim Ziehen von
+   oben an seinen Platz und bleibt dort (gesten.js: Versatz −18 … 10 px, beim Laden 10 px = Mitte der Kopfzeile). */
 .ziehen {
   position: absolute;
-  top: 0;
+  bottom: 18px;
   left: 50%;
-  z-index: 15;
   width: 36px;
   height: 36px;
   margin-left: -18px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: var(--glas-hinweis);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-  backdrop-filter: blur(14px) saturate(120%);
+  z-index: 1;
+  /* Ohne Glas-Kreis dahinter (Mark: ein Kreis im Kreis): nur der Pfeil, beim Laden ein dünner Bogen */
   color: var(--leise);
-  box-shadow: var(--glas-kante), 0 4px 14px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
+/* Solange das Zeichen zu sehen ist, weicht der kleine Titel an derselben Stelle (z. B. beim Scrollen während des Ladens, Codex v50) */
+.kopf:has(.ziehen:not([hidden])) .kopf-titel { opacity: 0; }
 .ziehen .icon { width: 20px; height: 20px; transform: rotate(var(--drehung, 0deg)); transition: color 0.15s ease; }
 .ziehen.bereit { color: var(--text); }
 .ziehen.laedt-ring .icon { display: none; }
@@ -1680,8 +1688,9 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.22);
+  border: 2px solid transparent;
   border-top-color: var(--text);
+  border-right-color: var(--text);
   animation: drehen 0.8s linear infinite;
 }
 
@@ -1758,7 +1767,7 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
 /* Rückfall: Kann der Browser keine Unschärfe hinter Flächen, würde Glas den Inhalt dahinter scharf durchzeigen und
    Text darauf unlesbar machen. Dann sind die Glasflächen fast deckend. */
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .leiste, .kopf .rund, .ziehen { background: rgba(24, 22, 20, 0.94); }
+  .leiste, .kopf .rund { background: rgba(24, 22, 20, 0.94); }
   .kopf .rund.gedrueckt { background: #383634; }
   .toast, .dialog { background: rgba(36, 33, 30, 0.97); }
   .blatt { background: rgba(14, 14, 14, 0.98); }
@@ -1769,8 +1778,8 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
    aus der Codex-Prüfung v45, nicht am Gerät nachgestellt), `prefers-contrast: more` („Kontrast erhöhen“) schon; deshalb
    gilt der Block für beides. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .leiste, .kopf .rund, .ziehen, .toast, .dialog, .blatt, .ziehen-platz::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .leiste, .kopf .rund, .ziehen { background: #201E1C; }
+  .leiste, .kopf .rund, .toast, .dialog, .blatt, .ziehen-platz::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .leiste, .kopf .rund { background: #201E1C; }
   .ziehen-platz::before { background: rgba(0, 0, 0, 0.94); }
   .karte { background: var(--fest); }
   .blatt .karte { background: none; }

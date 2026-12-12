@@ -386,15 +386,16 @@
   }
 
   /**
-   * Dezember und Januar, solange nicht alle Lager zum 31.12. gezählt sind: Karte „Jahresinventur: 1 von 4 gezählt“,
-   * antippen öffnet das Lager. Gleiche Regel wie dort (Inventur mit Datum 31.12.).
+   * Dezember und Januar, solange nicht alle Lager zum 31.12. gezählt sind: Karte „Jahresinventur: 1 von 4 gezählt“.
+   * Antippen öffnet seit v50 gleich „Eintragen“ mit der Art Inventur (ab dem Stichtag mit Datum 31.12.; Mark: dort
+   * trägt man ja ein, der Umweg über das Lager war Quatsch). Gleiche Regel wie im Lager (Inventur mit Datum 31.12.).
    */
   function inventurHinweis(u, heute) {
     const stichtag = H.jahresStichtag(heute);
     if (!stichtag || !u.lager.length) return null;
     const fertig = u.lager.filter((l) => !!H.inventurAm(l, stichtag)).length;
     if (fertig === u.lager.length) return null;
-    return h('button', { type: 'button', class: 'karte hinweis-karte', onclick: () => { S.ansichtZeigen('lager'); S.nachOben('lager'); } },
+    return h('button', { type: 'button', class: 'karte hinweis-karte', onclick: () => inventurStarten('', heute >= stichtag ? stichtag : null) },
       h('span', { class: 'hinweis-symbol', 'aria-hidden': 'true' }, S.icon('inventur')),
       h('span', { class: 'hinweis-text' }, h('strong', { text: 'Jahresinventur zum 31.12.' + stichtag.slice(0, 4) }),
         h('span', { text: fertig + ' von ' + u.lager.length + ' Lagern gezählt.' + (heute >= stichtag ? ' Jetzt zählen und eintragen.' : ' Am 1.1. zählen.') })),
@@ -562,13 +563,19 @@
   // Wunsch aus dem Team (2026-11-10): alles Wichtige klein auf einem Bildschirm; für Zahlenfreunde viel mehr:
   // Vergleiche zum Vorjahr, Quartale, Jahre, Rohertrag und Marge, Preise, Bestellgrößen, Kunden, Bestand, Rekorde.
   // Bis v35 hing das alles hinter einer Karte „Dashboard“ oben auf dem Start, zuletzt mit einer Reihe von neun Seiten.
-  // Mark, 2026-11-12: Das wirkt aufgesetzt, man merkt, dass die App gewachsen ist. Seit v36 gehört jedes Thema zu
-  // seinem Reiter: Dort steht je Thema eine Zeile mit der Kernzahl (zahlenListe), ein Tipp öffnet ein Blatt nur zu
-  // diesem Thema (S.zahlenZeigen). Verkäufe: Überblick kompakt, Vergleich zum Vorjahr, Rohertrag und Marge,
-  // Bestellungen und Preise, Rekorde und Gesamt. Kunden: Kunden in Zahlen. Lager: Bestand in Zahlen, Ohne Verkauf weg.
+  // Mark, 2026-11-12: Das wirkt aufgesetzt, man merkt, dass die App gewachsen ist. Von v36 bis v49 stand deshalb je
+  // Thema eine Zeile in seinem Reiter (Verkäufe, Kunden, Lager), ein Tipp öffnete ein Blatt nur zu diesem Thema.
+  // Mark, 2026-12-12: Auch das ist zu viel („Overload“). Seit v50 gibt es einen Einstieg „Alle Zahlen“ (zahlenZeile) am
+  // Ende der Zahlen und im Lager („Bestand im Detail“); das Blatt (S.zahlenZeigen) zeigt die Themen als Chips.
   // Die Filter („Auswerten“ in v35) sitzen im Reiter Verkäufe. Auf breiten Bildschirmen ist das Blatt breit und die
   // Blöcke stehen in zwei Spalten (style.css). Gerechnet wird in H.dashboardDaten und H.dashboardMehr.
 
+  // Seit v50 (Mark: „Mehr Zahlen“ und „… in Zahlen“ sind ein Overload) gibt es ein Blatt „Alle Zahlen“: Die Themen
+  // stehen darin als Chips nebeneinander (ZAHLEN_REIHE, kurze Namen in ZAHLEN_KURZ), der Einstieg ist eine einzige
+  // Zeile (zahlenZeile) am Ende der Zahlen und im Lager. Die langen Sätze zur Rechnung stehen zugeklappt am Ende.
+  const ZAHLEN_REIHE = ['ueberblick', 'vergleich', 'rohertrag', 'gewinn', 'bestellungen', 'kunden', 'bestand', 'abgaenge', 'rekorde'];
+  const ZAHLEN_KURZ = { ueberblick: 'Überblick', vergleich: 'Vorjahr', rohertrag: 'Rohertrag', gewinn: 'Gewinn', bestellungen: 'Bestellungen', kunden: 'Kunden',
+    bestand: 'Bestand', abgaenge: 'Ohne Verkauf weg', rekorde: 'Rekorde' };
   const ZAHLEN_TITEL = { ueberblick: 'Überblick kompakt', vergleich: 'Vergleich zum Vorjahr', rohertrag: 'Rohertrag und Marge', gewinn: 'Gewinn und Kosten',
     abgaenge: 'Ohne Verkauf weg', bestellungen: 'Bestellungen und Preise', kunden: 'Kunden in Zahlen', bestand: 'Bestand in Zahlen', rekorde: 'Rekorde und Gesamt' };
 
@@ -1441,78 +1448,65 @@
     return { ueberblick: true, vergleich: !!mehr, rohertrag: !!mg, gewinn: !!mg, abgaenge: !!(mg && mg.verluste), bestellungen: voll, kunden: voll, bestand: voll, rekorde: voll };
   }
 
-  /** Die Kernzahl eines Themas als kurzer Satz für seine Zeile. */
-  function zahlenKern(id, zd, a, wahlJahr) {
-    const mehr = zd.mehr;
-    const jahr = a.heute.slice(0, 4);
-    const fl = (z) => H.zahlFormat(z, 0);
-    const monatLang = (m) => H.monatFormat(m) + ' ' + m.slice(0, 4);
-    if (id === 'ueberblick') return 'Das Wichtigste auf einem Bildschirm';
-    if (id === 'vergleich') {
-      const t = mehr.trend.find((x) => x.art === 'jahr' && x.pFlaschen !== null) || mehr.trend.slice().reverse().find((x) => x.pFlaschen !== null);
-      return t ? H.prozentText(t.pFlaschen) + ' Flaschen' + (t.pUmsatz !== null ? ', ' + H.prozentText(t.pUmsatz) + ' Umsatz' : '')
-        + (t.art === 'jahr' ? ', ' + monateVonBis(t.von, t.bis) : t.monate === 1 ? ', ' + H.monatName(t.bis) : ', letzte ' + t.monate + ' Monate') : 'Monate, Quartale, Jahre und Tempo';
-    }
-    if (id === 'rohertrag') {
-      // Das Blatt zeigt das laufende Jahr und alle Jahre, unabhängig von der Wahl oben: Die Zeile nennt deshalb das laufende
-      const j = mehr.marge.jahr;
-      return zahlDa(j.rohertrag) ? H.euroFormat(j.rohertrag) + ' in ' + jahr + (zahlDa(j.marge) ? ', Marge ' + H.zahlFormat(j.marge, 1) + ' %' : '') : 'Herstellkosten fehlen zum Teil';
-    }
-    if (id === 'gewinn') {
-      const g = gewinnFuer(typeof wahlJahr === 'number' ? wahlJahr : typeof Z.verkaufJahr === 'number' ? Z.verkaufJahr : null);
-      // Für das gewählte Jahr gibt es keine Kosten aus Lexware: das sagen, statt die Zahl eines anderen Jahrs zu zeigen
-      if (typeof wahlJahr === 'number' && g && !g.hinweis && g.jahr !== wahlJahr) return 'Für ' + wahlJahr + ' keine Kosten aus Lexware';
-      if (!g || g.hinweis) return g && g.grund === 'belege' ? 'Noch keine Belege aus Lexware' : g && g.grund === 'einnahmen' ? 'Einnahmen netto aus Lexware fehlen noch' : 'Noch keine Kosten aus Lexware';
-      if (g.ohneEinnahmen && !g.guv) return 'Einnahmen netto aus Lexware fehlen noch';
-      if (!zahlDa(g.summe.gewinn)) return 'Herstellkosten fehlen zum Teil';
-      return (g.fehler || g.fehlerEinnahmen ? 'Unvollständig ' : 'Laut Lexware ') + H.euroFormat(g.summe.gewinn) + ' in ' + g.jahr + (g.offenAb ? ' bis ' + H.monatFormat(g.bis, true).split(' ')[0] : '');
-    }
-    if (id === 'abgaenge') {
-      const v = mehr.marge.verluste;
-      return v.anzahl ? fl(v.gesamt.flaschen) + ' Flaschen' + (zahlDa(v.gesamt.kosten) ? ', ' + H.euroFormat(v.gesamt.kosten) + ' Herstellkosten' : '') + ' seit dem Start'
-        : 'Promo, Bruch, Schwund: bisher nichts';
-    }
-    if (id === 'bestellungen') {
-      const b = mehr.bestellungen;
-      return fl(b.anzahl) + (b.anzahl === 1 ? ' Bestellung ' : ' Bestellungen ') + jahr + (b.flaschen !== null ? ', im Schnitt ' + fl(b.flaschen) + ' Flaschen' : '');
-    }
-    if (id === 'kunden') {
-      const ku = mehr.kunden;
-      return fl(ku.aktiv) + (ku.aktiv === 1 ? ' Kunde ' : ' Kunden ') + jahr + ', ' + fl(ku.neu) + ' davon neu';
-    }
-    if (id === 'bestand') {
-      const p = a.prognose;
-      return p && H.datumGueltig(p.leerAm) ? 'Reicht bis etwa ' + H.datumText(p.leerAm) : 'Reichweite, Abfüllungen und Abgleich';
-    }
-    if (id === 'rekorde') {
-      const r = mehr.rekorde.monatFlaschen;
-      return r ? 'Stärkster Monat ' + monatLang(r.monat) + ' mit ' + fl(r.flaschen) + ' Flaschen' : 'Alles seit dem Start';
-    }
-    return '';
+  /**
+   * Einstieg ins Blatt „Alle Zahlen“ (seit v50; vorher je Thema eine Zeile unter „Mehr Zahlen“ bzw. „… in Zahlen“):
+   * eine Zeile mit Titel und Pfeil, sie öffnet das Blatt beim Thema `id`. Gibt es das Thema mit dem Stand nicht: null.
+   */
+  function zahlenZeile(id, titel, jahr) {
+    const zd = zahlenDaten();
+    if (!zd || !auswertung() || !zahlenVorhanden(zd)[id]) return null;
+    return h('div', { class: 'karte liste-karte zahlen-liste' }, h('ul', { class: 'liste', role: 'list' }, h('li', { class: 'kunde-zeile' },
+      h('button', { type: 'button', class: 'zeilen-knopf', 'data-zahlen': id, onclick: () => S.zahlenZeigen(id, jahr) },
+        h('span', { class: 'rang-name' }, h('span', { class: 'rang-titel', text: titel })),
+        h('span', { class: 'chevron klein', 'aria-hidden': 'true' })))));
+  }
+
+  /** Im offenen Blatt „Alle Zahlen“ zu einem anderen Thema wechseln: Inhalt an Ort und Stelle neu, nach oben, Chips bleiben, wo sie seitlich standen. */
+  function themaWechseln(id, tastatur) {
+    const alt = S.el('dash');
+    const neu = alt ? zahlenInhalt(id) : null;
+    if (!neu) return;
+    const reihe = alt.querySelector('.dash-themen');
+    const links = reihe ? reihe.scrollLeft : 0;
+    alt.replaceWith(neu);
+    S.el('blatt-inhalt').scrollTop = 0;
+    const chip = themaInsBild(neu, links);
+    if (chip && tastatur) chip.focus({ preventScroll: true });
   }
 
   /**
-   * Zeilen zu den Themen `ids` (nur die, die es mit dem gezeigten Stand gibt): Titel und Pfeil (bis v48 stand darunter
-   * klein die Kernzahl; sie steht jetzt nur noch im Namen des Knopfs für Vorleser). Ein Tipp öffnet das Blatt zum Thema.
-   * Ohne Daten oder Themen null.
+   * Die Reihe der Themen seitlich so stellen, dass der gewählte Chip ganz zu sehen ist (mit etwas Luft): ausgehend von
+   * `links` (wo die Reihe vorher stand, beim Öffnen 0). Öffnet „Bestand im Detail“ das Blatt, läge der Chip „Bestand“
+   * sonst rechts außerhalb (Codex v50). Liefert den gewählten Chip.
    */
-  function zahlenListe(ids, jahr) {
-    const zd = zahlenDaten();
-    const a = auswertung();
-    if (!zd || !a) return null;
-    const da = zahlenVorhanden(zd);
-    const zeilen = ids.filter((id) => da[id]).map((id) => h('li', { class: 'kunde-zeile' },
-      h('button', { type: 'button', class: 'zeilen-knopf', 'data-zahlen': id, onclick: () => S.zahlenZeigen(id, jahr),
-        'aria-label': ZAHLEN_TITEL[id] + '. ' + zahlenKern(id, zd, a, jahr) },
-      h('span', { class: 'rang-name' }, h('span', { class: 'rang-titel', text: ZAHLEN_TITEL[id] })),
-        h('span', { class: 'chevron klein', 'aria-hidden': 'true' }))));
-    return zeilen.length ? h('div', { class: 'karte liste-karte zahlen-liste' }, h('ul', { class: 'liste', role: 'list' }, zeilen)) : null;
+  function themaInsBild(dash, links) {
+    const reihe = dash.querySelector('.dash-themen');
+    const chip = reihe ? reihe.querySelector('[aria-pressed="true"]') : null;
+    if (!chip) return null;
+    reihe.scrollLeft = links || 0;
+    const r = reihe.getBoundingClientRect();
+    const c = chip.getBoundingClientRect();
+    if (c.left - 24 < r.left) reihe.scrollLeft += c.left - 24 - r.left;
+    else if (c.right + 24 > r.right) reihe.scrollLeft += c.right + 24 - r.right;
+    return chip;
   }
 
-  /** Abschnitt „Mehr Zahlen“ mit Überschrift (Verkäufe); ohne Themen nichts. */
-  function zahlenAbschnitt(ids, jahr) {
-    const liste = zahlenListe(ids, jahr);
-    return liste ? [h('h2', {}, h('strong', { text: 'Mehr' }), ' Zahlen'), liste] : null;
+  /**
+   * Die Sätze zur Rechnung (`.dash-fuss`) ans Ende des Blatts in einen zugeklappten Bereich „So wird gerechnet“ (seit
+   * v50, Mark: unten standen ewige Texte). Hinweise auf fehlende Daten (`.dash-fehlt`) bleiben sichtbar, wo sie stehen.
+   */
+  function fussEinklappen(wurzel) {
+    const texte = Array.from(wurzel.querySelectorAll('.dash-fuss:not(.dash-fehlt)'));
+    if (!texte.length) return;
+    const kasten = h('div', { id: 'dash-rechnung', class: 'klapp-inhalt dash-rechnung' }, texte);
+    kasten.hidden = true;
+    wurzel.append(h('button', { type: 'button', class: 'rw-knopf dash-rechnung-knopf', 'aria-expanded': 'false', 'aria-controls': 'dash-rechnung',
+      onclick: (e) => {
+        kasten.hidden = !kasten.hidden;
+        e.currentTarget.setAttribute('aria-expanded', kasten.hidden ? 'false' : 'true');
+        // Der Text klappt unter dem Rand auf: so weit ins Bild holen, wie nötig
+        if (!kasten.hidden) kasten.scrollIntoView({ block: 'nearest' });
+      } }, h('span', { text: 'So wird gerechnet' }), h('span', { class: 'chevron klapp-pfeil', 'aria-hidden': 'true' })), kasten);
   }
 
   /** Inhalt des Blatts zu einem Thema: Blöcke in zwei Spalten-Kästen, darunter die Fußnote. Gibt es das Thema nicht: null. */
@@ -1532,10 +1526,20 @@
     const spalten = H.spaltenTeilen(bloecke.map((b) => 1.5 + b.querySelectorAll('.dash-zeile, .dash-bestellung, .dash-kanalbalken').length
       + 1.6 * b.querySelectorAll('.dash-fakt').length + 4 * b.querySelectorAll('.dash-kacheln').length + 2 * b.querySelectorAll('.dash-fuss').length
       + Array.prototype.reduce.call(b.querySelectorAll('[data-hoehe]'), (x, e) => x + (Number(e.getAttribute('data-hoehe')) || 0), 0)));
-    return h('div', { id: 'dash', class: 'dash', 'data-seite': id },
+    // Themen als Chips oben im Blatt (nur die, die es mit dem Stand gibt)
+    const da = zahlenVorhanden(zahlenDaten());
+    const themen = ZAHLEN_REIHE.filter((t) => da[t] && seiten.some((x) => x.id === t));
+    const wahl = themen.length > 1 ? h('div', { class: 'filter-chips dash-themen', role: 'group', 'aria-label': 'Thema' }, themen.map((t) => h('button', {
+      type: 'button', class: 'chip', 'aria-pressed': t === id ? 'true' : 'false', 'data-thema': t, 'aria-label': ZAHLEN_TITEL[t], text: ZAHLEN_KURZ[t],
+      onclick: (ev) => { if (t !== id) themaWechseln(t, ev.currentTarget.matches(':focus-visible')); },
+    }))) : null;
+    const dash = h('div', { id: 'dash', class: 'dash', 'data-seite': id },
+      wahl,
       h('div', { class: 'dash-inhalt dash-spalten' },
         h('div', { class: 'dash-spalte' }, bloecke.slice(0, spalten)), h('div', { class: 'dash-spalte' }, bloecke.slice(spalten)),
         akt.fuss.length ? h('p', { class: 'dash-fuss', text: akt.fuss.join(' ') }) : null));
+    fussEinklappen(dash);
+    return dash;
   }
 
   /**
@@ -1545,7 +1549,9 @@
   S.zahlenZeigen = function (id, jahr, zurueck) {
     Z.zahlenJahr = typeof jahr === 'number' ? jahr : undefined;
     const inhalt = zahlenInhalt(id);
-    if (inhalt) S.blattZeigen(ZAHLEN_TITEL[id], inhalt, typeof zurueck === 'function' ? zurueck : () => document.querySelector('#app [data-zahlen="' + id + '"]'), true);
+    if (!inhalt) return;
+    S.blattZeigen('Alle Zahlen', inhalt, typeof zurueck === 'function' ? zurueck : () => document.querySelector('#app [data-zahlen="' + id + '"]'), true);
+    themaInsBild(inhalt, 0);
   };
 
   /**
@@ -1562,7 +1568,19 @@
     if (!neu) return S.blattSchliessen(true);
     const ziel = S.el('blatt-inhalt');
     const oben = ziel.scrollTop;
+    const reihe = alt.querySelector('.dash-themen');
+    const links = reihe ? reihe.scrollLeft : 0;
+    // „So wird gerechnet“ bleibt offen, wenn es offen war
+    const offen = alt.querySelector('.dash-rechnung-knopf[aria-expanded="true"]');
+    // Tastaturfokus auf einem Chip oder auf „So wird gerechnet“: nach dem Tausch wieder dort (Codex v50)
+    const f = document.activeElement;
+    const fokus = !f || !alt.contains(f) ? null : f.dataset.thema ? '.dash-themen [data-thema="' + f.dataset.thema + '"]' : f.classList.contains('dash-rechnung-knopf') ? '.dash-rechnung-knopf' : null;
     alt.replaceWith(neu);
+    themaInsBild(neu, links);
+    const knopf = offen ? neu.querySelector('.dash-rechnung-knopf') : null;
+    if (knopf) knopf.click();
+    const wieder = fokus ? neu.querySelector(fokus) : null;
+    if (wieder) wieder.focus({ preventScroll: true });
     ziel.scrollTop = oben;
   };
 
@@ -1685,7 +1703,7 @@
         bildKarte('Sonstige Kosten nach Kategorie', 'Sonstige Kosten ' + jahr, 'nach Kategorie', gb.ring())] : null,
       breakEvenKarte(),
       offenKarte(),
-      zahlenAbschnitt(['gewinn'], jahr),
+      zahlenZeile('gewinn', 'Alle Zahlen', jahr),
     ];
   }
 
@@ -1996,7 +2014,7 @@
       gruppen.push(gr);
       svg.append(gr);
     });
-    /** Monat `i` wählen: Info oben neu, farbig markieren, Wert über dem Balken; `nachher(i)` z. B. für die Pfeile. */
+    /** Monat `i` wählen: Info oben neu, farbig markieren, Wert über dem Balken. */
     function waehle(i) {
       if (!(i >= 0 && i < jv.monate.length)) return;
       Z.monatWahl = jv.monate[i].monat;
@@ -2007,47 +2025,21 @@
         if (j === i && l.textContent) l.removeAttribute('hidden'); else l.setAttribute('hidden', '');
         x.querySelector('.treffer').setAttribute('aria-pressed', j === i ? 'true' : 'false');
       });
-      if (typeof svg.nachher === 'function') svg.nachher(i);
     }
-    svg.waehle = waehle;
     return svg;
   }
 
-  function monateKarte(v, waehlen) {
+  function monateKarte(v) {
     const g = v.g;
     const x = v.x;
     const mj = monatsJahr(v);
-    let i = mj.index;
     const info = h('div', { class: 'balken-info', 'aria-live': 'polite' });
-    monatInfo(info, v, mj, i);
+    monatInfo(info, v, mj, mj.index);
     const svg = monatsDiagramm(v, mj, info);
-    // Über den Jahreswechsel blättern: Die Wahl oben wechselt mit, alles wird neu gezeichnet, Fokus zurück auf denselben Pfeil
-    const davorDa = x.jahre.indexOf(x.jahr - 1) >= 0;
-    const danachDa = x.jahre.indexOf(x.jahr + 1) >= 0; // nur Jahre mit Verkäufen (Anfang Januar gibt es das neue Jahr noch nicht)
-    const ueberJahr = (monat, label) => {
-      waehlen({ verkaufJahr: Number(monat.slice(0, 4)), monatWahl: monat });
-      const k = document.querySelector('#verkaeufe-inhalt .monat-schritte [aria-label="' + label + '"]');
-      if (k && !k.disabled) k.focus({ preventScroll: true });
-      // Die Live-Region wurde mit neu gezeichnet: den neuen Monat ausdrücklich ansagen (VoiceOver)
-      S.ansagen(H.monatName(monat) + ' ' + monat.slice(0, 4));
-    };
-    // Pfeile links/rechts zum Blättern: große Tippflächen (die Monate im Diagramm sind bei 12 Spalten nur ~25 px breit)
-    const zurueck = h('button', { type: 'button', class: 'rund', 'aria-label': 'Monat davor',
-      onclick: () => (i > 0 ? svg.waehle(i - 1) : davorDa ? ueberJahr((x.jahr - 1) + '-12', 'Monat davor') : null) },
-    h('span', { class: 'chevron pfeil-links', 'aria-hidden': 'true' }));
-    const weiter = h('button', { type: 'button', class: 'rund', 'aria-label': 'Monat danach',
-      onclick: () => (i < 11 ? svg.waehle(i + 1) : danachDa ? ueberJahr((x.jahr + 1) + '-01', 'Monat danach') : null) },
-    h('span', { class: 'chevron pfeil-rechts', 'aria-hidden': 'true' }));
-    const knoepfe = (j) => {
-      i = j;
-      zurueck.disabled = j <= 0 && !davorDa;
-      weiter.disabled = j >= 11 && !danachDa;
-    };
-    svg.nachher = knoepfe;
-    knoepfe(i);
+    // Seit v50 ohne die Pfeile zum Blättern (Mark: nicht gut eingearbeitet, man tippt den Monat ja an). Mit der Tastatur
+    // wählt man den Monat weiter an seiner Spalte im Diagramm, ein anderes Jahr über die Chips oben.
     return [
       h('section', { class: 'karte diagramm-karte', 'aria-label': 'Pro Monat, ' + mj.haupt },
-        h('div', { class: 'monat-schritte' }, zurueck, weiter),
         info,
         animieren(svg, 'monate|' + g + '|' + mj.haupt + '|' + x.kanal),
         h('div', { class: 'legende' },
@@ -2091,10 +2083,10 @@
   // Mark, 2026-11-12: Das Dashboard wirkte aufgesetzt („da oben“ und dann zehn Klicks), die App war nach und nach
   // gewachsen. Seitdem gibt es keine eigene Zahlen-Welt mehr: Was das Dashboard unter „Auswerten“ konnte, kann der
   // Reiter Verkäufe selbst. Oben die Wahl (Kennzahl, Zeitraum, Kanal), sie gilt für alles darunter: die Karte mit der
-  // Zahl und der Jahreslinie, die Monate, die Aufteilung nach Kanälen oder Kunden. Darunter „Mehr Zahlen“: je Thema
-  // eine Zeile mit der Kernzahl, ein Tipp öffnet das Blatt dazu (zahlenListe). Gerechnet wird in H.auswerten.
+  // Zahl und der Jahreslinie, die Monate, die Aufteilung nach Kanälen oder Kunden. Darunter seit v50 eine Zeile „Alle
+  // Zahlen“, sie öffnet das Blatt mit allen Themen (zahlenZeile). Gerechnet wird in H.auswerten.
 
-  const TEIL_ANFANG = 12; // so viele Zeilen der Aufteilung zeigt der Reiter zuerst
+  const TEIL_ANFANG = 3; // so viele Zeilen der Aufteilung zeigt der Reiter zuerst (bis v49 zwölf; Mark: drei reichen, der Rest unter „Alle … zeigen“)
 
   /**
    * Sicht der Zahlen für die Wahl im Zustand (diagramm = Kennzahl, verkaufJahr, verkaufKanal, verkaufNach): { x (aus
@@ -2164,7 +2156,7 @@
       x.kanal ? h('h2', {}, h('strong', { text: 'Kunden' }), ' im Kanal ' + x.kanal) : h('h2', {}, h('strong', { text: 'Kanäle' }), ' und Kunden'),
       x.kanal ? null : umschalter('Aufteilung', [['kanal', 'Kanäle'], ['kunde', 'Kunden']], x.nach, (w) => waehlen({ verkaufNach: w })),
       x.gruppen.length
-        ? h('div', { class: 'karte liste-karte' }, h('ul', { class: 'liste rangliste', role: 'list' }, zeigen.map(zeile)))
+        ? h('div', { class: 'karte liste-karte' }, h('ul', { id: 'teil-liste', class: 'liste rangliste', role: 'list' }, zeigen.map(zeile)))
         : h('div', { class: 'karte' }, h('p', { class: 'leer', text: 'Keine Verkäufe für diese Auswahl.' })),
       zeigen.length < x.gruppen.length
         ? h('button', { type: 'button', class: 'knopf mehr-knopf', text: 'Alle ' + x.gruppen.length + (kunden ? ' Kunden' : ' Kanäle') + ' zeigen',
@@ -2173,8 +2165,9 @@
             Z.verkaufAlle = true;
             S.ansichten.verkaeufe();
             // Der Knopf ist jetzt weg: Wer mit der Tastatur unterwegs ist, steht auf der ersten neu gezeigten Zeile
-            const erste = tastatur ? document.querySelectorAll('#verkaeufe-inhalt .teil-zeile .zeilen-knopf')[TEIL_ANFANG] : null;
-            if (erste) erste.focus({ preventScroll: true });
+            // (nur in dieser Liste gezählt: bei „Alle Jahre“ stehen darüber die Jahre als gleiche Zeilen, Codex v50)
+            const erste = tastatur ? document.querySelectorAll('#teil-liste .zeilen-knopf')[TEIL_ANFANG] : null;
+            if (erste) erste.focus();
           } })
         : null,
     ];
@@ -2227,10 +2220,10 @@
         fehlt ? h('p', { class: 'notiz' }, S.icon('info', 'notiz-icon'), h('span', { text: 'Für ' + fehlt.join(', ') + ' fehlen die Herstellkosten (Tab Abfüllungen). Wo daraus verkauft wurde, steht ein Strich.' })) : null,
         summeKarte(v, waehlen),
         v.g === 'rohertrag' ? gleichung(x.summe) : null,
-        v.jv ? [h('h2', { id: 'monate-anker' }, h('strong', { text: 'Pro' }), ' Monat'), monateKarte(v, waehlen)] : null,
+        v.jv ? [h('h2', { id: 'monate-anker' }, h('strong', { text: 'Pro' }), ' Monat'), monateKarte(v)] : null,
         aufteilung(v, waehlen),
-        // Der Gewinn hat seit v43 seine eigene Wahl oben, deshalb hier ohne das Thema „Gewinn und Kosten“
-        zahlenAbschnitt(['ueberblick', 'vergleich', 'rohertrag', 'bestellungen', 'rekorde']),
+        // Seit v50 ein einziger Einstieg statt der Liste „Mehr Zahlen“: Das Blatt zeigt die Themen als Chips
+        zahlenZeile('ueberblick', 'Alle Zahlen'),
       ]);
     reihen().forEach((e, i) => { if (i < links.length) e.scrollLeft = links[i]; });
     // Der gewählte Chip steht in seiner Reihe ganz im Blick
@@ -2249,7 +2242,7 @@
   // Vorjahr, „neu“, zuletzt bestellt). Antippen öffnet das Kunden-Blatt. Die Liste wird beim Tippen in der Suche allein
   // neu gezeichnet, damit die Tastatur offen bleibt.
 
-  const KUNDEN_ANFANG = 20;
+  const KUNDEN_ANFANG = 3; // bis v49 zwanzig; Mark: drei reichen, der Rest unter „Alle … zeigen“ (die Suche zeigt weiter alle Treffer)
 
   /** „Lange nichts bestellt“ als Karte mit den ersten drei (aufklappbar). */
   function nachfassenKarte(a) {
@@ -2347,7 +2340,14 @@
         : h('div', { class: 'karte' }, h('p', { class: 'leer', text: suche ? 'Kein Kunde passt zu „' + Z.kundenSuche + '“.' : 'Keine Verkäufe in diesem Zeitraum.' })),
       !alle && liste.length > KUNDEN_ANFANG
         ? h('button', { type: 'button', class: 'knopf mehr-knopf', text: 'Alle ' + liste.length + ' Kunden zeigen',
-          onclick: () => { Z.alleKunden = true; kundenListeZeigen(a, d); } })
+          onclick: (ev) => {
+            const tastatur = ev.currentTarget.matches(':focus-visible');
+            Z.alleKunden = true;
+            kundenListeZeigen(a, d);
+            // Der Knopf ist jetzt weg: Wer mit der Tastatur unterwegs ist, steht auf der ersten neu gezeigten Zeile (Codex v50)
+            const erste = tastatur ? document.querySelectorAll('#kunden-liste .zeilen-knopf')[KUNDEN_ANFANG] : null;
+            if (erste) erste.focus();
+          } })
         : null);
   }
 
@@ -2390,10 +2390,9 @@
           const neu = Array.from(document.querySelectorAll('#kunden-inhalt .filter-chips .chip')).find((x) => x.getAttribute('data-kanal') === k);
           if (neu) neu.focus({ preventScroll: true });
         } })));
-    const mehr = zahlenListe(['kunden']);
+    // Seit v50 ohne „Kunden in Zahlen“ (steht als Thema im Blatt „Alle Zahlen“): unter der Liste nur die offenen Rechnungen
     const offen = offenZeile();
-    if (mehr && offen) mehr.querySelector('ul').append(offen);
-    const darunter = mehr || (offen ? h('div', { class: 'karte liste-karte zahlen-liste' }, h('ul', { class: 'liste', role: 'list' }, offen)) : null);
+    const darunter = offen ? h('div', { class: 'karte liste-karte zahlen-liste' }, h('ul', { class: 'liste', role: 'list' }, offen)) : null;
     S.fuellen(ziel,
       nachfassenKarte(a),
       umschalten,
@@ -2403,7 +2402,7 @@
           [['menge', 'Meiste Flaschen'], ['zuletzt', 'Zuletzt bestellt'], ['name', 'A–Z']].map(([w, t]) => h('option', { value: w, text: t })))),
       chips,
       h('div', { id: 'kunden-liste' }),
-      // Seit v49 unter der Liste statt darüber: zuerst die Kunden, die Zahlen dazu und die offenen Rechnungen einen Tipp tiefer
+      // Unter der Liste: der Weg zu den offenen Rechnungen (seit v49)
       darunter);
     S.el('kunden-sortierung').value = Z.kundenSortierung || 'menge';
     kundenListeZeigen(a, d);
@@ -2512,6 +2511,8 @@
 
   /** Aus dem Lager in „Eintragen“ springen: Art Inventur, Standort (und ggf. Datum) vorgewählt, Ansicht oben. */
   function inventurStarten(standort, datum) {
+    // Während gespeichert wird, bleibt das Formular, wie es ist: das auch sagen, statt nichts zu tun (Codex v50)
+    if (Z.schreibt) return S.melden('Es wird gerade gespeichert. Bitte gleich noch einmal.');
     if (!S.eintragenVorbelegen || !S.eintragenVorbelegen('Inventur', standort, datum)) return;
     S.ansichtZeigen('eintragen');
     S.nachOben('eintragen');
@@ -2629,14 +2630,21 @@
     const fertig = (l) => !!H.inventurAm(l, stichtag);
     const erledigt = u.lager.filter(fertig).length;
     const datum = heute >= stichtag ? stichtag : null;
+    // Vor dem Stichtag nur der Hinweis (seit v49), seit v50 als Knopf: Antippen öffnet „Eintragen“ mit der Art Inventur
+    if (!datum && !erledigt) {
+      return h('button', { type: 'button', class: 'karte hinweis-karte', onclick: () => inventurStarten('', null) },
+        h('span', { class: 'hinweis-symbol', 'aria-hidden': 'true' }, S.icon('inventur')),
+        h('span', { class: 'hinweis-text' }, h('strong', { text: 'Jahresinventur zum 31.12.' + jahr }),
+          h('span', { text: 'Ab dem 31.12. jedes Lager zählen und eintragen.' })),
+        h('span', { class: 'chevron', 'aria-hidden': 'true' }));
+    }
     return h('section', { class: 'karte jahresinventur', 'aria-label': 'Jahresinventur' },
       h('div', { class: 'karte-kopf' }, h('h3', { text: 'Jahresinventur zum 31.12.' + jahr }),
         h('span', { class: 'badge' + (erledigt === u.lager.length ? ' badge-gut' : ''), text: erledigt + ' von ' + u.lager.length })),
       h('p', { class: 'kachel-zusatz', text: erledigt === u.lager.length
         ? 'Alle Lager sind gezählt. Danke! Der Bestand für den Jahresabschluss steht.'
-        : datum ? 'Jedes Lager zählen und als Inventur mit Datum 31.12.' + jahr + ' eintragen.' : 'Ab dem 31.12. jedes Lager zählen und als Inventur eintragen.' }),
-      // Vor dem Stichtag nur der Hinweis (seit v49): Die Liste mit drei gesperrten Knöpfen kam erst, wenn man etwas tun kann
-      !datum && !erledigt ? null : h('ul', { class: 'liste', role: 'list' }, u.lager.map((l) => h('li', { class: 'offen-zeile' },
+        : 'Jedes Lager zählen und als Inventur mit Datum 31.12.' + jahr + ' eintragen.' }),
+      h('ul', { class: 'liste', role: 'list' }, u.lager.map((l) => h('li', { class: 'offen-zeile' },
         h('span', { class: 'zeile-name' }, h('span', { class: 'haken' + (fertig(l) ? ' fertig' : ''), 'aria-hidden': 'true', text: fertig(l) ? '✓' : '' }),
           l.standort, fertig(l) ? h('span', { class: 'nur-vorlesen', text: ': gezählt' }) : null),
         fertig(l)
@@ -2813,7 +2821,7 @@
     else {
       // Seit v23: Gesamt-Karte, im Dezember/Januar die Jahresinventur, dann die Lager als Liste (Details im Blatt)
       S.fuellen(ziel, gesamtKarte(Z.daten), jahresinventurKarte(Z.daten, auswertung().heute),
-        h('h2', {}, h('strong', { text: 'Standorte' })), lagerListe(Z.daten), zahlenListe(['bestand', 'abgaenge']));
+        h('h2', {}, h('strong', { text: 'Standorte' })), lagerListe(Z.daten), zahlenZeile('bestand', 'Bestand im Detail'));
       S.bewegung(ziel);
     }
     verlaufZeigen();

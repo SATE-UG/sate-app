@@ -253,11 +253,15 @@
 
   /**
    * Formular vorbelegen, z. B. aus dem Lager „Inventur eintragen“: Art und Standort wählen, optional das Datum (z. B. der
-   * Stichtag 31.12., nur innerhalb der erlaubten Grenzen). Andere Eingaben bleiben, der Entwurf (anfrageId) ist danach neu.
+   * Stichtag 31.12., nur innerhalb der erlaubten Grenzen). Der Kommentar bleibt. War schon eine andere Art gewählt, sind
+   * die Mengen danach leer: Die Flaschen einer Promo sind kein gezählter Bestand (Codex v50; die Jahresinventur-Karten
+   * führen seit v50 von überall hierher). Ändert sich nichts, bleibt der Entwurf (anfrageId) derselbe, sonst ist er neu.
    */
   S.eintragenVorbelegen = function (a, standort, tag) {
     const r = radios.find((x) => x.value === a);
     if (!r || Z.schreibt) return false;
+    const vorher = art();
+    const stand = [standortSel.value, datum.value];
     radios.forEach((x) => { x.checked = x === r; });
     if (orte().indexOf(standort) >= 0) {
       standortSel.value = standort;
@@ -265,7 +269,10 @@
     }
     datumGrenzen(false);
     if (H.datumGueltig(tag) && tag >= datum.min && tag <= datum.max) datum.value = tag;
-    geaendert({ name: 'art' });
+    if (vorher && vorher !== a) { kisten.value = ''; einzel.value = ''; }
+    // Dieselbe Vorbelegung noch einmal (z. B. nach einer Zeitüberschreitung zurück über die Karte): Entwurf behalten,
+    // damit ein zweites Speichern dieselbe anfrageId trägt und nicht doppelt bucht
+    if (vorher !== a || stand[0] !== standortSel.value || stand[1] !== datum.value) geaendert({ name: 'art' });
     return true;
   };
 

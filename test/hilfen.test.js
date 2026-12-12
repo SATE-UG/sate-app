@@ -504,3 +504,25 @@ test('Bewegung: untere Leiste wird erst am Seitenende klein (v48), nicht schon b
   assert.deepStrictEqual(H.leisteStand({ klein: true }, 200, undefined), { klein: false });
   assert.deepStrictEqual(H.leisteStand('x', 495, 500), { klein: true });
 });
+
+test('pilleLage: Daumen der Leiste bei ungleich breiten Reitern (v50) – links davon und Breite als Anteile von Reiter und Plus', () => {
+  // Auf einem Reiter: so breit wie ein Reiter; auf dem Plus (Stellung 2): so breit wie das Plus, zwei Reiter links davon
+  assert.deepStrictEqual(H.pilleLage(0), { lw: 0, lp: 0, bw: 1, bp: 0 });
+  assert.deepStrictEqual(H.pilleLage(1), { lw: 1, lp: 0, bw: 1, bp: 0 });
+  assert.deepStrictEqual(H.pilleLage(2), { lw: 2, lp: 0, bw: 0, bp: 1 });
+  assert.deepStrictEqual(H.pilleLage(3), { lw: 2, lp: 1, bw: 1, bp: 0 });
+  assert.deepStrictEqual(H.pilleLage(4), { lw: 3, lp: 1, bw: 1, bp: 0 });
+  // Dazwischen (beim Wischen) ohne Sprung: mit Breiten gerechnet wandert der linke Rand stetig, die Breite ebenso
+  const px = (l, reiter, plus) => [l.lw * reiter + l.lp * plus, l.bw * reiter + l.bp * plus];
+  let vorher = px(H.pilleLage(0), 75, 52);
+  for (let i = 1; i <= 400; i++) {
+    const jetzt = px(H.pilleLage(i / 100), 75, 52);
+    assert.ok(Math.abs(jetzt[0] - vorher[0]) < 1 && Math.abs(jetzt[1] - vorher[1]) < 1, 'Sprung bei ' + i / 100);
+    assert.ok(jetzt[0] >= vorher[0] - 1e-9, 'der Daumen wandert nur nach rechts');
+    vorher = jetzt;
+  }
+  // Außerhalb und Unsinn: begrenzt auf 0 … 4
+  assert.deepStrictEqual(H.pilleLage(-1), H.pilleLage(0));
+  assert.deepStrictEqual(H.pilleLage(9), H.pilleLage(4));
+  assert.deepStrictEqual(H.pilleLage(NaN), H.pilleLage(0));
+});

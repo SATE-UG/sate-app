@@ -169,7 +169,9 @@
     const b = leiste.clientWidth;
     if (!pille || !b) return;
     const pos = Math.min(Math.max(leiste.scrollLeft / b, 0), ANSICHTEN.length - 1);
-    pille.style.setProperty('--pos', pos.toFixed(3));
+    // Seit v50 sind die Reiter ungleich breit (schmales Plus in der Mitte): Lage und Breite als Anteile (style.css .leiste-pille)
+    const lage = H.pilleLage(pos);
+    ['lw', 'lp', 'bw', 'bp'].forEach((n) => pille.style.setProperty('--' + n, lage[n].toFixed(3)));
   }
 
   /**

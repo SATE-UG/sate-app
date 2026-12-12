@@ -181,6 +181,22 @@ test('Eintragen: Vorbelegen aus dem Lager (Inventur eintragen) wählt Art und St
   assert.strictEqual(x.el('b-datum').value, gestern, 'Zukunft wird nicht übernommen');
   x.S.eintragenVorbelegen('Inventur', 'Lager Süd', 'kaputt');
   assert.strictEqual(x.el('b-datum').value, gestern);
+  // Codex v50: War eine andere Art gewählt, sind die Mengen danach leer (Flaschen einer Promo sind kein gezählter
+  // Bestand), der Kommentar bleibt; ohne Standort (Jahresinventur-Karte) bleibt der gewählte Standort
+  x.waehlen('Promo');
+  x.tippen('b-kisten', '2');
+  x.tippen('b-flaschen', '5');
+  x.tippen('b-kommentar', 'Sommerfest');
+  assert.strictEqual(x.S.eintragenVorbelegen('Inventur', '', null), true);
+  assert.strictEqual(x.art(), 'Inventur');
+  assert.strictEqual(x.el('b-kisten').value, '');
+  assert.strictEqual(x.el('b-flaschen').value, '');
+  assert.strictEqual(x.el('b-kommentar').value, 'Sommerfest');
+  assert.strictEqual(x.el('b-standort').value, 'Lager Süd');
+  // Dieselbe Vorbelegung noch einmal lässt getippte Mengen stehen (und den Entwurf, wie er ist)
+  x.tippen('b-kisten', '7');
+  assert.strictEqual(x.S.eintragenVorbelegen('Inventur', '', null), true);
+  assert.strictEqual(x.el('b-kisten').value, '7');
   x.S.zustand.schreibt = true;
   assert.strictEqual(x.S.eintragenVorbelegen('Bruch', 'Lager Süd'), false, 'nicht während gespeichert wird');
 });
