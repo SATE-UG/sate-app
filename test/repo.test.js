@@ -654,7 +654,12 @@ test('PWA: sichtbares Glas und Bewegung (v46) – Inhalt unter Kopf und Leiste, 
   assert.match(css, /--glas: rgba\(\d+, \d+, \d+, 0\.3\d\);/, 'Leiste deutlich durchsichtig');
   assert.match(css, /\n\.leiste\.klein \{ width: min\(calc\(100% - 24px - env\(safe-area-inset-left\) - env\(safe-area-inset-right\)\), 292px\); \}/);
   assert.match(css, /\.leiste\.klein button span \{ max-height: 0; opacity: 0; \}/);
-  assert.match(css, /\.leiste:has\(button\.gedrueckt\) \.leiste-pille::before \{ transform: scale\(1\.06, 1\.12\);/, 'das Glas schwillt an seinem Platz (eigenes Kind, Codex v46)');
+  assert.match(css, /\.leiste:has\(button\.gedrueckt\) \.leiste-pille::before \{ transform: scale\(1\.03, 1\.06\);/, 'das Glas schwillt an seinem Platz (eigenes Kind, Codex v46)');
+  // Seit v47 zurückhaltend (Mark: Rückmeldung beim Berühren war zu stark): schwacher, kleiner, kurzer Lichtblitz, halbe Energie je Tipp
+  const blitzRegel = /\n\.blitz \{([^}]*)\}/.exec(css)[1];
+  assert.ok(Number(/rgba\(94, 181, 255, (0\.\d+)\) 0,/.exec(blitzRegel)[1]) <= 0.2, 'Lichtblitz schwach');
+  assert.ok(Number(/width: (\d+)px/.exec(blitzRegel)[1]) <= 240 && Number(/animation: blitz ([\d.]+)s/.exec(blitzRegel)[1]) <= 0.9, 'klein und kurz');
+  assert.ok(require('../docs/hilfen.js').BEWEGUNG.TRITT_TIPP <= 0.15, 'ein Tipp lässt das Licht nur leicht aufleuchten');
   assert.doesNotMatch(css, /\.leiste-pille \{[^}]*\bscale:/);
   // Hinter der Leiste wird der Inhalt gedämpft, damit die weiße Beschriftung auch über Weiß lesbar bleibt
   assert.match(css, /\n\.leiste \{[^}]*backdrop-filter: blur\(14px\) saturate\(180%\) contrast\(0\.62\) brightness\(0\.62\);/);

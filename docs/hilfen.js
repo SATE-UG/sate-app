@@ -868,7 +868,7 @@
   // Ein kleiner Energiewert treibt das Licht hinter dem Glas und die Männchen im Logo: Tippen und Scrollen geben
   // Energie, sie klingt von selbst ab (gesten.js). Hier stehen die Maße und die reinen Rechnungen dazu.
   const BEWEGUNG = {
-    TRITT_TIPP: 0.28,        // Energie je Tipp
+    TRITT_TIPP: 0.14,        // Energie je Tipp (v46: 0,28, Mark war das Aufleuchten beim Berühren zu stark)
     TRITT_LOGO: 1.1,         // Tipp auf das Logo: die Männchen tanzen richtig
     ENERGIE_MAX: 1.3,
     ENERGIE_RUHE: 0.004,     // darunter steht alles still

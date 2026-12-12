@@ -142,16 +142,18 @@ body {
 /* Unter einem offenen Blatt oder einer Rückfrage steht das Licht still: die große unscharfe Fläche darüber müsste
    sonst in jedem Bild neu gerechnet werden */
 body:has(dialog[open]) .licht i { animation-play-state: paused; }
+/* Seit v47 zurückhaltend (Mark 2026-12-12: die Rückmeldung beim Berühren war in v46 „etwas zu stark“): kleiner,
+   schwächer und kürzer, ein Hauch Licht unter dem Finger statt eines Scheins */
 .blitz {
   position: absolute;
-  width: 300px;
-  height: 300px;
-  margin: -150px 0 0 -150px;
+  width: 220px;
+  height: 220px;
+  margin: -110px 0 0 -110px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(94, 181, 255, 0.38) 0, rgba(94, 181, 255, 0) 68%);
-  animation: blitz 1.1s cubic-bezier(0.3, 0.6, 0.3, 1) forwards;
+  background: radial-gradient(circle, rgba(94, 181, 255, 0.15) 0, rgba(94, 181, 255, 0) 68%);
+  animation: blitz 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
-@keyframes blitz { from { transform: scale(0.3); opacity: 1; } 35% { opacity: 0.85; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes blitz { from { transform: scale(0.35); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
 /* Angemeldet: feste Hülle in Bildschirmhöhe, die Seite selbst scrollt nicht. Kopf und Stand-Zeile stehen oben, die
    Tab-Bar unten (fixed); dazwischen die vier Ansichten nebeneinander (siehe „Ansichten“ unten). */
 body.mit-leiste {
@@ -1276,7 +1278,7 @@ html.luecke-unten { --unten: 10px; }
   box-shadow: var(--glas-kante);
   transition: transform 0.45s var(--feder);
 }
-.leiste:has(button.gedrueckt) .leiste-pille::before { transform: scale(1.06, 1.12); transition-duration: 0.12s; }
+.leiste:has(button.gedrueckt) .leiste-pille::before { transform: scale(1.03, 1.06); transition-duration: 0.12s; }
 .leiste button {
   position: relative; /* über der Pille */
   min-width: 0;
