@@ -353,7 +353,7 @@ test('PWA: Mehr Zahlen (früher Dashboard, v30 bis v35) – dichte Tabellen und 
   arten.forEach((art) => assert.match(dash, new RegExp('\\.dash-' + art + ' \\.dash-zeile \\{ grid-template-columns: '), art));
   // Jede Gruppe ist ein Thema für sich (Überblick, fünf Gruppen, Rohertrag und Marge, Ohne Verkauf weg), jedes hat seinen Titel
   const themen = Array.from(ansichten.matchAll(/seite\('([a-z]+)', '/g), (m) => m[1]);
-  assert.deepStrictEqual(themen, ['ueberblick', 'vergleich', 'rohertrag', 'abgaenge', 'gewinn', 'bestellungen', 'kunden', 'bestand', 'rekorde']);
+  assert.deepStrictEqual(themen, ['ueberblick', 'vergleich', 'rohertrag', 'abgaenge', 'gewinn', 'kosten', 'bestellungen', 'kunden', 'bestand', 'rekorde']);
   const titel = /const ZAHLEN_TITEL = \{([^}]*)\};/.exec(ansichten)[1];
   assert.deepStrictEqual(Array.from(titel.matchAll(/([a-z]+): '/g), (m) => m[1]).sort(), themen.slice().sort());
   // Seit v33: Was ohne Verkauf wegging, ist nicht „neutral“, sondern steht mit seinen Herstellkosten in einer eigenen Statistik
@@ -487,7 +487,7 @@ test('PWA: App im Ganzen geordnet (v36) – Wahl oben in den Verkäufen, je Them
   assert.match(ansichten, /h\('p', \{ class: 'nur-vorlesen', role: 'status', text: liste\.length \+/);
   assert.match(ansichten, /lagerListe\(Z\.daten\), zahlenZeile\('bestand', 'Bestand im Detail'\)\);/);
   assert.match(ansichten, /h\('button', \{ type: 'button', class: 'zeilen-knopf', 'data-zahlen': id, onclick: \(\) => S\.zahlenZeigen\(id, jahr\) \},/);
-  assert.match(ansichten, /S\.zahlenZeigen = function \(id, jahr, zurueck\) \{\s*Z\.zahlenJahr = typeof jahr === 'number' \? jahr : undefined;\s*const inhalt = zahlenInhalt\(id\);\s*if \(!inhalt\) return;\s*S\.blattZeigen\('Alle Zahlen', inhalt, typeof zurueck === 'function' \? zurueck : \(\) => document\.querySelector\('#app \[data-zahlen="' \+ id \+ '"\]'\), true\);/);
+  assert.match(ansichten, /S\.zahlenZeigen = function \(id, jahr, zurueck\) \{\s*Z\.zahlenJahr = typeof jahr === 'number' \? jahr : undefined;\s*dashOffen = Object\.create\(null\);[^\n]*\n\s*const inhalt = zahlenInhalt\(id\);\s*if \(!inhalt\) return;\s*S\.blattZeigen\('Alle Zahlen', inhalt, typeof zurueck === 'function' \? zurueck : \(\) => document\.querySelector\('#app \[data-zahlen="' \+ id \+ '"\]'\), true\);/);
   assert.doesNotMatch(ansichten + css, /dash-nav|dash-oben|dash-weiter|dashboardSeite\(|auswertenInhalt|dash-chips/, 'keine Seiten-Reihe mehr');
   // Vom Start aus beginnt die Wahl neu (ohne Kanal, laufendes Jahr bzw. Jahr des Monats), mit der angetippten Kennzahl
   assert.match(ansichten, /Object\.assign\(Z, \{ diagramm: kennzahl \|\| 'flaschen', verkaufKanal: '', verkaufJahr: monat \? Number\(monat\.slice\(0, 4\)\) : jahr, verkaufAlle: false \}\);/);
@@ -534,7 +534,7 @@ test('PWA: Neuaufbau v43 – Plus bleibt in der Mitte, Gewinn und Kosten als vie
   // Rechnungen, das Blatt mit allen Tabellen (fürs gewählte Jahr)
   const gt = ansichten.slice(ansichten.indexOf('function gewinnTeile(x) {'), ansichten.indexOf('// Verkäufe ---'));
   assert.ok(gt.length > 3000);
-  assert.match(gt, /return \[\s*gewinnKarte,\s*gb && gwDa \? \[h\('h2', \{\}, h\('strong', \{ text: 'Pro' \}\), ' Monat'\), bildKarte\([^\n]*, gb\.monate\(\)\)\] : null,\s*gb && gw\.kategorien\.some\(\(y\) => y\.netto > 0\) \? \[h\('h2', \{\}, h\('strong', \{ text: 'Wohin' \}\), ' das Geld geht'\),\s*bildKarte\([^\n]*, gb\.ring\(\)\)\] : null,\s*breakEvenKarte\(\),\s*offenKarte\(\),\s*zahlenZeile\('gewinn', 'Alle Zahlen', jahr\),\s*\];/);
+  assert.match(gt, /return \[\s*gewinnKarte,\s*gb && gwDa \? \[h\('h2', \{\}, h\('strong', \{ text: 'Pro' \}\), ' Monat'\), bildKarte\([^\n]*, gb\.monate\(\)\)\] : null,\s*gb && gw\.kategorien\.some\(\(y\) => y\.netto > 0\) \? \[h\('h2', \{\}, h\('strong', \{ text: 'Wohin' \}\), ' das Geld geht'\),\s*bildKarte\([^\n]*, gb\.ring\(\), zuKosten\(\)\)\] : null,\s*breakEvenKarte\(\),\s*offenKarte\(\),\s*zahlenZeile\('gewinn', 'Alle Zahlen', jahr\),\s*\];/);
   // Dieselbe Rechnung und dieselben Bilder wie im Blatt „Gewinn und Kosten“ (gewinnBilder), nichts wird doppelt gerechnet
   assert.match(gt, /const gw = gewinnFuer\(jahr\);/);
   assert.match(gt, /const kostenDa = !!gw && !gw\.hinweis && gw\.jahr === jahr;\s*const gwDa = kostenDa && !\(gw\.ohneEinnahmen && !gw\.guv\);\s*\/\/ [^\n]*\n\s*const gb = kostenDa && !gw\.nurGuv \? gewinnBilder\(gw\) : null;/,
@@ -549,7 +549,7 @@ test('PWA: Neuaufbau v43 – Plus bleibt in der Mitte, Gewinn und Kosten als vie
   assert.match(ansichten, /const gb = gw\.nurGuv \? null : gewinnBilder\(gw\);\s*const kd = gb \? gb\.kd : null;/, 'das Blatt nutzt denselben Baustein');
   assert.doesNotMatch(gt, /H\.gewinnRechnen|H\.kostenRechnen|dashboardSeiten|Z\.zahlenJahr/);
   // Der Prozentwert steht nur bei einem Gewinn da (bei einem Verlust wäre „−140 % der Einnahmen“ Unsinn)
-  assert.match(gt, /zahlDa\(sg\.anteil\) && sg\.gewinn > 0 \? h\('span', \{ class: 'aw-marge', text: marge\(sg\.anteil\) \+ ' der Einnahmen' \}\) : null,/);
+  assert.match(gt, /: zahlDa\(sg\.anteil\) && sg\.gewinn > 0 \? h\('span', \{ class: 'aw-marge', text: marge\(sg\.anteil\) \+ ' der Einnahmen' \}\) : null,/);
   // Ohne Kosten aus Lexware für das Jahr: Hinweis statt Gewinn
   assert.match(gt, /Für ' \+ jahr \+ ' gibt es keine Kosten aus Lexware, deshalb keinen Gewinn\./);
   // Break-even als ein Satz mit Bild; die Herleitung steht im Blatt
@@ -772,7 +772,7 @@ test('PWA: Marks Rückmeldungen zu v49 (v50) – Jahresinventur führt zu Eintra
   assert.match(ansichten, /const TEIL_ANFANG = 3;/);
   assert.match(ansichten, /const KUNDEN_ANFANG = 3;/);
   // Blatt „Alle Zahlen“: Themen als Chips (nur vorhandene), Wechsel an Ort und Stelle, Sätze zur Rechnung zugeklappt
-  assert.match(ansichten, /const ZAHLEN_REIHE = \['ueberblick', 'vergleich', 'rohertrag', 'gewinn', 'bestellungen', 'kunden', 'bestand', 'abgaenge', 'rekorde'\];/);
+  assert.match(ansichten, /const ZAHLEN_REIHE = \['ueberblick', 'vergleich', 'rohertrag', 'gewinn', 'kosten', 'bestellungen', 'kunden', 'bestand', 'abgaenge', 'rekorde'\];/);
   assert.match(ansichten, /const themen = ZAHLEN_REIHE\.filter\(\(t\) => da\[t\] && seiten\.some\(\(x\) => x\.id === t\)\);/);
   assert.match(ansichten, /'aria-pressed': t === id \? 'true' : 'false', 'data-thema': t, 'aria-label': ZAHLEN_TITEL\[t\], text: ZAHLEN_KURZ\[t\],/);
   assert.match(ansichten, /function themaWechseln\(id, tastatur\) \{[\s\S]{0,300}alt\.replaceWith\(neu\);\s*S\.el\('blatt-inhalt'\)\.scrollTop = 0;/);
@@ -813,17 +813,41 @@ test('PWA: Gewinn für abgeschlossene Jahre aus dem Jahresabschluss (v51) – Ka
   const ansichten = lies('docs/ansichten.js');
   // Zahlen, Wahl „Gewinn“: Karte mit „laut Jahresabschluss“ und ohne „vorläufig“; Monate, Ring und Break-even entfallen (kein gewinnBilder)
   assert.match(ansichten, /const gb = kostenDa && !gw\.nurGuv \? gewinnBilder\(gw\) : null;/);
-  assert.match(ansichten, /\(gw\.nurGuv \? 'laut Jahresabschluss' : gw\.guv \? 'laut Lexware-GuV vom ' \+ H\.datumFormat\(gw\.guv\.stand\) : 'aus den Belegen in Lexware'\)/);
-  assert.match(ansichten, /h\('span', \{ text: titel \}\), gw\.nurGuv \? null : h\('span', \{ class: 'badge', text: 'vorläufig' \}\)\),/);
+  assert.match(ansichten, /\(gewinnFertig\(gw\) \? 'laut Jahresabschluss' : gw\.guv \? 'laut Lexware-GuV vom ' \+ H\.datumFormat\(gw\.guv\.stand\) : 'aus den Belegen in Lexware'\)/);
+  assert.match(ansichten, /h\('span', \{ text: titel \}\), gewinnFertig\(gw\) \? null : h\('span', \{ class: 'badge', text: 'vorläufig' \}\)\),/);
   // Jahres-Chips unter „Gewinn“: auch Jahre, zu denen die App keine Verkäufe kennt (z. B. 2024)
   assert.match(ansichten, /const gewinnJahre = Array\.from\(new Set\(x\.jahre\.concat\(gwJahre\)\)\)\.sort\(\(p, q\) => q - p\);/);
   assert.match(ansichten, /if \(gewinn && x\.mitKosten && x\.jahr === null && typeof jahr0 === 'number' && gwJahre\.indexOf\(jahr0\) >= 0\) x = Object\.assign\(\{\}, x, \{ jahr: jahr0 \}\);/);
   // Blatt: ohne Bilder und Kosten im Detail; Lager nur mit den drei Zeilen; Hinweis statt „Stand: Lexware-GuV“
   assert.match(ansichten, /const gb = gw\.nurGuv \? null : gewinnBilder\(gw\);\s*const kd = gb \? gb\.kd : null;/);
-  assert.match(ansichten, /\]\.concat\(gw\.nurGuv \? \[\] : \[\s*en\.geschaetzt \?/);
+  assert.match(ansichten, /\]\.concat\(gw\.nurGuv \? \[\] : \[\s*dashTitel\('Wareneinsatz ' \+ gj, 'zur Erklärung'\),/);
   assert.match(ansichten, /lagerBlock\(\),\s*gw\.nurGuv \? null : \[\s*\/\/ [^\n]*\n\s*dashTitel\('Monate ' \+ gj,/);
   assert.match(ansichten, /'Zahlen aus dem Jahresabschluss ' \+ gj \+ '\. Monate und Kategorien gibt es für dieses Jahr nicht\.'/);
-  assert.match(lies('docs/sw.js'), /const VERSION = 'v51';/);
+});
+
+test('PWA: Kosten als eigenes Thema, Abschnitte zum Aufklappen, Gewinn mit Vorjahr (v52)', () => {
+  const ansichten = lies('docs/ansichten.js');
+  const css = lies('docs/style.css');
+  // Karte „Wohin das Geld geht“ führt ins Blatt, Thema Kosten (dort stehen alle Kategorien, nicht nur „Weitere 9“)
+  assert.match(ansichten, /const zuKosten = \(\) => h\('button', \{ type: 'button', class: 'rw-knopf', 'data-zahlen': 'kosten', onclick: \(\) => S\.zahlenZeigen\('kosten', jahr\) \},\s*h\('span', \{ text: 'Alle Kosten' \}\)/);
+  assert.match(ansichten, /rohertrag: !!mg, gewinn: !!mg, kosten: !!mg,/);
+  // Blatt: jeder Abschnitt klappt auf, offen ist zuerst nur der erste; der Zustand gilt, solange das Blatt offen ist
+  assert.match(ansichten, /const offen = schluessel in dashOffen \? dashOffen\[schluessel\] : i === 0;/);
+  assert.match(ansichten, /const knopf = h\('button', \{ type: 'button', class: 'dash-auf', 'aria-expanded': offen \? 'true' : 'false', 'aria-controls': kasten\.id, text: titel\.textContent,/);
+  assert.match(ansichten, /if \(!kopf \|\| !kopf\.classList\.contains\('dash-kopf'\) \|\| b\.childElementCount < 2\) return;/);
+  assert.match(css, /\.dash-klapp \{ border-top: 0\.5px solid var\(--linie\); \}/);
+  assert.match(css, /\.dash-auf::after \{ content: ''; position: absolute; inset: 0;/, 'die ganze Zeile ist die Tippfläche');
+  assert.match(css, /\.dash-klapp:not\(\.offen\) \.dash-erklaerung \{ display: none; \}/);
+  // Gewinn mit dem Betrag des Jahres davor (Start und Zahlen), bewusst ohne Prozent
+  assert.match(ansichten, /function gewinnVorjahr\(jahr\) \{\s*const v = typeof jahr === 'number' \? gewinnFuer\(jahr - 1\) : null;/);
+  assert.match(ansichten, /: gBis \|\| \(gVorText \? \(gewinnFertig\(gw\) \? '' : 'vorläufig, '\) \+ gVorText : gw\.lager \? 'steuerlich, vorläufig' : 'laut Lexware, ohne Lager'\);/);
+  // Codex v52: Vorjahr nur, wenn die GuV das ganze Jahr zeigt; „laut Jahresabschluss“ auch für voll gerechnete Jahre mit spätem GuV-Stand
+  assert.match(ansichten, /if \(v\.guv && !gewinnFertig\(v\) && !\(H\.datumGueltig\(v\.guv\.stand\) && v\.guv\.stand >= v\.jahr \+ '-12-31'\)\) return null;/);
+  assert.match(ansichten, /return !!gw && \(!!gw\.nurGuv \|\| \(!!gw\.guv && H\.datumGueltig\(gw\.guv\.stand\) && gw\.guv\.stand >= \(gw\.jahr \+ 1\) \+ '-04-01'\)\);/);
+  assert.match(ansichten, /\[\], \['Alles netto\.'\]\);/);
+  assert.match(lies('docs/hilfen.js'), /const KOSTEN_START_JAHR = 2024;/);
+  assert.match(ansichten, /vor !== null && zahlDa\(sg\.gewinn\) \? h\('span', \{ class: 'aw-marge', text: \(jahr - 1\) \+ ': ' \+ H\.euroFormat\(vor\) \}\)/);
+  assert.match(lies('docs/sw.js'), /const VERSION = 'v52';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {
@@ -880,12 +904,12 @@ test('PWA: Gewinn vorläufig (v38) – Zeile auf dem Start, Thema „Gewinn und 
   assert.match(ansichten, /bild: zahlDa\(gs\.gewinn\) \? gewinnSpark\(gw\) : null, beiTipp: zuV\('gewinn'\),/);
   // seit v39: „unvollständig“ bei unlesbaren Zeilen im Tab, „bis …“, wenn Lexware das Jahr nur zum Teil abdeckt;
   // seit v42 laut Lexware mit bzw. ohne Lager, die Zeile steht vor dem Umsatz
-  assert.match(ansichten, /const gKlein = !gs \? '' : !zahlDa\(gs\.gewinn\) \? 'Herstellkosten fehlen' : gw\.fehler \|\| gw\.fehlerEinnahmen \? 'unvollständig' : gBis \|\| \(gw\.lager \? 'steuerlich, vorläufig' : 'laut Lexware, ohne Lager'\);/);
+  assert.match(ansichten, /const gKlein = !gs \? '' : !zahlDa\(gs\.gewinn\) \? 'Herstellkosten fehlen' : gw\.fehler \|\| gw\.fehlerEinnahmen \? 'unvollständig'\s*: gBis \|\| \(gVorText \? \(gewinnFertig\(gw\) \? '' : 'vorläufig, '\) \+ gVorText : gw\.lager \? 'steuerlich, vorläufig' : 'laut Lexware, ohne Lager'\);/);
   assert.match(ansichten, /const zeilen = \[\s*\/\/ [^\n]*\n\s*gs \? jahrZeile\(\{ schluessel: 'gewinn',[\s\S]{0,1400}\}\) : null,\s*jahrZeile\(\{ schluessel: 'umsatz',/);
   assert.doesNotMatch(ansichten, /gewinnKachel/);
   assert.match(css, /\.jz-wert\.minus \{ color: var\(--rot\); \}/, 'ein Verlust steht rot da');
   // Blatt: Treppe, Kategorien, Vergleich, Monate; die Hinweise zu Grenzen und Stand stehen sichtbar da
-  assert.match(ansichten, /gewinn: 'Gewinn und Kosten'/);
+  assert.match(ansichten, /gewinn: 'Gewinn laut Lexware', kosten: 'Kosten im Detail'/);
   assert.match(ansichten, /'Wie GuV in Lexware plus Lagerveränderung\. Buchungen ohne Beleg fehlen\.'/);
   assert.match(ansichten, /'\. Wie GuV in Lexware plus Lagerveränderung\. Buchungen ohne Beleg fehlen' \+ \(gw\.guv \? ' nur in den Monaten\.' : '\.'\)/);
   assert.match(ansichten, /'Stand: Lexware-GuV vom ' \+ H\.datumFormat\(gw\.guv\.stand\)/);
@@ -951,10 +975,11 @@ test('PWA: Gewinn und Kosten als Dashboard (v40) – Monatsbild, Fixkosten und B
   ['function gewinnDiagramm(gw)', 'function ringDiagramm(teile, mitte, unter)', 'function breakEvenBalken(be)', 'function vergleichBalken(paare)', 'function gewinnSpark(gw)']
     .forEach((f) => assert.ok(ansichten.includes(f), f));
   assert.doesNotMatch(lies('docs/index.html'), /chart|d3|cdn/i);
-  // Kein neuer Einstieg: dasselbe Thema „Gewinn und Kosten“, auf dem Start nur die feine Linie in der Kachel
+  // Auf dem Start nur die feine Linie in der Kachel. Seit v52 stehen die Kosten im Blatt als eigenes Thema hinter „Gewinn“
+  // (Mark: die Kosten gingen im Blatt unter): Kategorien zuerst, dann Fixkosten, Lieferanten, Wareneinkauf
   assert.match(ansichten, /zahlDa\(gs\.gewinn\) \? gewinnSpark\(gw\) : null,/);
-  assert.doesNotMatch(ansichten, /seite\('kosten'/);
-  assert.match(ansichten, /fixBlock\(\),[\s\S]{0,1200}lieferantenBlock\(\),\s*wareBlock\(\),/);
+  assert.match(ansichten, /const kt = seite\('kosten', 'Kosten', 'Kosten', gw\.nurGuv \? \[F\.stand, 'Alles netto\.'\] : kostenFuss\);/);
+  assert.match(ansichten, /dashTitel\('Sonstige Kosten ' \+ gj, 'nach Kategorie'\),[\s\S]{0,900}fixBlock\(\),\s*lieferantenBlock\(\),\s*wareBlock\(\)\);/);
   // Die Regel für Fixkosten steht sichtbar in der Fußnote
   assert.match(ansichten, /Nicht mitgerechnet wird Einmaliges: eine Kategorie, die nur in einem Monat Kosten hat, wenn der Betrag größer ist als ein typischer Monat \(Median\)/);
   // Farben aus den Variablen, die Spaltenbreiten der Lieferanten-Tabelle, keine Trennpunkte zwischen Wörtern (Mark)

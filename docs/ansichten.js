@@ -346,13 +346,19 @@
     const gw = mg && j ? gewinnFuer(jv.jahr) : null;
     const gs = gw && !gw.hinweis && gw.jahr === jv.jahr && !(gw.ohneEinnahmen && !gw.guv) ? gw.summe : null;
     const gBis = gs && gw.offenAb ? 'bis ' + H.monatFormat(gw.bis, true).split(' ')[0] : '';
-    const gKlein = !gs ? '' : !zahlDa(gs.gewinn) ? 'Herstellkosten fehlen' : gw.fehler || gw.fehlerEinnahmen ? 'unvollständig' : gBis || (gw.lager ? 'steuerlich, vorläufig' : 'laut Lexware, ohne Lager');
+    // Seit v52 mit dem Gewinn des Jahres davor als Vergleich (wie der Vergleich zum Vorjahr bei Umsatz und Flaschen)
+    const gVor = gs && zahlDa(gs.gewinn) ? gewinnVorjahr(jv.jahr) : null;
+    // Nur, wenn darunter sonst „steuerlich, vorläufig“ stünde: „unvollständig“, „bis …“ und „ohne Lager“ gehen vor (Codex v52)
+    const gVorText = gVor === null || gBis || gw.fehler || gw.fehlerEinnahmen || !gw.lager ? '' : (laeuft ? 'Vorjahr ' : (jv.jahr - 1) + ': ') + H.euroFormat(gVor);
+    const gKlein = !gs ? '' : !zahlDa(gs.gewinn) ? 'Herstellkosten fehlen' : gw.fehler || gw.fehlerEinnahmen ? 'unvollständig'
+      : gBis || (gVorText ? (gewinnFertig(gw) ? '' : 'vorläufig, ') + gVorText : gw.lager ? 'steuerlich, vorläufig' : 'laut Lexware, ohne Lager');
     const zeilen = [
       // Seit v42 steht der Gewinn laut Lexware vor dem Umsatz (Mark, 2026-11-20)
       gs ? jahrZeile({ schluessel: 'gewinn', titel: 'Gewinn', zahl: zahlDa(gs.gewinn) ? gs.gewinn : null, einheit: '€', minus: gs.gewinn < 0,
         unter: h('span', { class: gw.fehler || gw.fehlerEinnahmen ? 'dash-fehlt' : '', text: gKlein }), bild: zahlDa(gs.gewinn) ? gewinnSpark(gw) : null, beiTipp: zuV('gewinn'),
         vorlesen: 'Gewinn ' + wann + ' vorläufig' + (gBis ? ' ' + gBis : '') + ' ' + (zahlDa(gs.gewinn) ? H.euroFormat(gs.gewinn) : 'unbekannt, Herstellkosten fehlen zum Teil') +
-          (gw.fehler || gw.fehlerEinnahmen ? ', unvollständig, Zeilen aus Lexware sind unlesbar' : ', laut Lexware' + (gw.lager ? ' mit Lagerveränderung' : ' ohne Lagerveränderung')) + '. Gewinn und Kosten öffnen' }) : null,
+          (gw.fehler || gw.fehlerEinnahmen ? ', unvollständig, Zeilen aus Lexware sind unlesbar' : ', laut Lexware' + (gw.lager ? ' mit Lagerveränderung' : ' ohne Lagerveränderung')) +
+          (gVorText ? ', ' + gVorText : '') + '. Zahlen öffnen' }) : null,
       jahrZeile({ schluessel: 'umsatz', titel: 'Umsatz', zahl: umsatz, einheit: '€', unter: trend(pUmsatz, vjHinweis || wann),
         bild: funkenBalken(reihe('umsatz'), li), beiTipp: zuV('umsatz'),
         vorlesen: 'Umsatz ' + wann + ' ' + H.euroFormat(umsatz) + mitTrend(pUmsatz) + (pUmsatz === null && vjHinweis ? ', ' + vjHinweis : '') +
@@ -573,10 +579,10 @@
   // Seit v50 (Mark: „Mehr Zahlen“ und „… in Zahlen“ sind ein Overload) gibt es ein Blatt „Alle Zahlen“: Die Themen
   // stehen darin als Chips nebeneinander (ZAHLEN_REIHE, kurze Namen in ZAHLEN_KURZ), der Einstieg ist eine einzige
   // Zeile (zahlenZeile) am Ende der Zahlen und im Lager. Die langen Sätze zur Rechnung stehen zugeklappt am Ende.
-  const ZAHLEN_REIHE = ['ueberblick', 'vergleich', 'rohertrag', 'gewinn', 'bestellungen', 'kunden', 'bestand', 'abgaenge', 'rekorde'];
-  const ZAHLEN_KURZ = { ueberblick: 'Überblick', vergleich: 'Vorjahr', rohertrag: 'Rohertrag', gewinn: 'Gewinn', bestellungen: 'Bestellungen', kunden: 'Kunden',
+  const ZAHLEN_REIHE = ['ueberblick', 'vergleich', 'rohertrag', 'gewinn', 'kosten', 'bestellungen', 'kunden', 'bestand', 'abgaenge', 'rekorde'];
+  const ZAHLEN_KURZ = { ueberblick: 'Überblick', vergleich: 'Vorjahr', rohertrag: 'Rohertrag', gewinn: 'Gewinn', kosten: 'Kosten', bestellungen: 'Bestellungen', kunden: 'Kunden',
     bestand: 'Bestand', abgaenge: 'Ohne Verkauf weg', rekorde: 'Rekorde' };
-  const ZAHLEN_TITEL = { ueberblick: 'Überblick kompakt', vergleich: 'Vergleich zum Vorjahr', rohertrag: 'Rohertrag und Marge', gewinn: 'Gewinn und Kosten',
+  const ZAHLEN_TITEL = { ueberblick: 'Überblick kompakt', vergleich: 'Vergleich zum Vorjahr', rohertrag: 'Rohertrag und Marge', gewinn: 'Gewinn laut Lexware', kosten: 'Kosten im Detail',
     abgaenge: 'Ohne Verkauf weg', bestellungen: 'Bestellungen und Preise', kunden: 'Kunden in Zahlen', bestand: 'Bestand in Zahlen', rekorde: 'Rekorde und Gesamt' };
 
   /** Zahlen fürs Dashboard aus dem gezeigten Stand, einmal pro Antwort gerechnet: { d, mehr }; ohne Daten null. */
@@ -611,6 +617,31 @@
     const extra = { einnahmen: u.einnahmen || null, guv: u.guv || null, jahresende: u.jahresende, flaschen: typeof k.gesamtbestand === 'number' ? k.gesamtbestand : null,
       geschaetzt: k.gesamtQuelle !== 'inventur', inventurAm: inventurAm };
     return H.gewinnRechnen(a.zeilen, zd.mehr.marge, u.kosten, u.abfuellungen, a.heute, jahr, extra);
+  }
+
+  /**
+   * Gewinn des Jahres vor `jahr` als Vergleichswert (seit v52, Mark: beim Gewinn fehlte der Blick aufs Vorjahr), nur wenn
+   * es für das ganze Jahr einen gibt (abgeschlossenes Jahr aus dem Jahresabschluss oder ein voll abgedecktes); sonst null.
+   * Bewusst der Betrag und keine Prozentzahl: Das laufende Jahr ist noch nicht zu Ende, und bei einem Wechsel zwischen
+   * Verlust und Gewinn sagt eine Prozentzahl nichts.
+   */
+  function gewinnVorjahr(jahr) {
+    const v = typeof jahr === 'number' ? gewinnFuer(jahr - 1) : null;
+    if (!v || v.hinweis || v.jahr !== jahr - 1 || (v.ohneEinnahmen && !v.guv) || v.offenAb || v.fehler || v.fehlerEinnahmen || !zahlDa(v.summe.gewinn)) return null;
+    // Mit GuV-Zeile nur, wenn sie das ganze Jahr zeigt: Jahresabschluss oder ein Stand ab dem 31.12. (Codex v52: Eine
+    // GuV vom September wäre sonst als Vorjahresgewinn erschienen)
+    if (v.guv && !gewinnFertig(v) && !(H.datumGueltig(v.guv.stand) && v.guv.stand >= v.jahr + '-12-31')) return null;
+    return v.summe.gewinn;
+  }
+
+  /**
+   * Zeigt das Ergebnis einen Jahresabschluss (nicht mehr vorläufig)? Ja für ein Jahr nur aus der GuV-Zeile (`nurGuv`) und
+   * für eine GuV-Zeile, deren Stand mehr als drei Monate nach dem Jahresende liegt (die wöchentliche vorläufige GuV endet
+   * Anfang Januar; ein späterer Stand kommt von Hand aus dem Jahresabschluss). Seit v52, damit 2024 und 2025 auch dann
+   * „laut Jahresabschluss“ heißen, wenn das Belege-Skript ihre Belege nachgeholt hat und sie voll gerechnet werden.
+   */
+  function gewinnFertig(gw) {
+    return !!gw && (!!gw.nurGuv || (!!gw.guv && H.datumGueltig(gw.guv.stand) && gw.guv.stand >= (gw.jahr + 1) + '-04-01'));
   }
 
   /** Jahr fürs Blatt „Gewinn und Kosten“: vom Start aus das dort gezeigte, sonst die Wahl oben in den Verkäufen. */
@@ -1085,6 +1116,13 @@
       // (Verkäufe) bzw. das Jahr, das der Start zeigt.
       const gw = gewinnFuer(gewinnJahr());
       const gla = gw && !gw.hinweis ? gw.lager : null;
+      // Seit v52 hat das Blatt ein eigenes Thema „Kosten“ (Mark: die Kosten gehen unter): Fixkosten, Break-even, Wareneinkauf
+      // und Lieferanten stehen dort, ihre Erklärungen auch
+      const kostenFuss = [F.stand,
+            'Fixkosten pro Monat: Durchschnitt der sonstigen Kosten aus den vollen Monaten (ohne den laufenden). Nicht mitgerechnet wird Einmaliges: eine Kategorie, die nur in einem Monat Kosten hat, wenn der Betrag größer ist als ein typischer Monat (Median). ' +
+              'Break-even: Fixkosten geteilt durch den Rohertrag je verkaufter Flasche (Verkäufe der App) in denselben Monaten, aufgerundet. Promo, Bruch und Schwund sind darin nicht eingerechnet.',
+            'Wareneinkauf laut Lexware neben den Abfüllungen des Jahres zu Herstellkosten: Ein Unterschied ist normal, wenn Material für die nächste Abfüllung schon gekauft ist oder eine Rechnung in ein anderes Jahr fällt.']
+        .concat(u.kosten && Array.isArray(u.kosten.lieferanten) ? ['Lieferanten: alle Belege des Jahres, auch Ware und noch ohne Kategorie.'] : [], ['Alles netto.']);
       const gewinnFuss = [F.stand, 'Wie GuV in Lexware plus Lagerveränderung. Buchungen ohne Beleg fehlen.',
         'Gewinn (steuerlich, vorläufig): Gibt es im Tab „Lexware-GuV“ eine Zeile für das Jahr, deren Ergebnis laut Lexware minus Lagerabnahme. Sonst aus den Belegen: Einnahmen netto laut Lexware ' +
           '(Rechnungen, Gutschriften und Einnahme-Belege nach Belegdatum, ohne stornierte) minus Ware und sonstige Kosten laut Lexware (Eingangsbelege nach Belegdatum) minus Lagerabnahme. ' +
@@ -1093,15 +1131,11 @@
           'zu Herstellkosten. Der Bestand jetzt zählt nach First in, First out zu den Kosten der jüngsten Abfüllungen. Die Lagerabnahme ist eine Jahreszahl und steht in den Monaten bei der jüngsten Inventur (sonst im letzten Monat).',
         'Aufteilung des Wareneinsatzes (Lagerabnahme plus Abfüllungen des Jahres zu Herstellkosten): verkaufte Flaschen nach First in, First out, gebuchte Abgänge (Promo, Eigenverbrauch, Bruch, Schwund) und der Rest, der weggekommen ist, ohne dass er irgendwo eingetragen wurde. Nur zur Erklärung, der Gewinn ändert sich dadurch nicht.']
         .concat(gla && (gla.anfang.ungefaehr || gla.ende.ungefaehr) ? ['Der Jahresabschluss nennt den Bestand nur in Euro. Die Flaschen dazu sind geschätzt (≈): Betrag geteilt durch die Herstellkosten der damals jüngsten Abfüllung.'] : [],
-          ['Gerechnet nur für die Monate, die der Tab „Lexware-Kosten“ abdeckt: ab Januar des Jahres mit dem ältesten Beleg (frühestens 2026) bis zum Monat des neuesten Belegs. Belege mit Datum nach heute zählen erst an ihrem Tag. ' +
-            'Für ein Jahr davor gibt es den Gewinn nur als Jahreszahl, wenn im Tab „Lexware-GuV“ eine Zeile aus dem Jahresabschluss steht.',
-            'Fixkosten pro Monat: Durchschnitt der sonstigen Kosten aus den vollen Monaten (ohne den laufenden). Nicht mitgerechnet wird Einmaliges: eine Kategorie, die nur in einem Monat Kosten hat, wenn der Betrag größer ist als ein typischer Monat (Median). ' +
-              'Break-even: Fixkosten geteilt durch den Rohertrag je verkaufter Flasche (Verkäufe der App) in denselben Monaten, aufgerundet. Promo, Bruch und Schwund sind darin nicht eingerechnet.',
-            'Wareneinkauf laut Lexware neben den Abfüllungen des Jahres zu Herstellkosten: Ein Unterschied ist normal, wenn Material für die nächste Abfüllung schon gekauft ist oder eine Rechnung in ein anderes Jahr fällt.'],
-          u.kosten && Array.isArray(u.kosten.lieferanten) ? ['Lieferanten: alle Belege des Jahres, auch Ware und noch ohne Kategorie.'] : [],
+          ['Gerechnet nur für die Monate, die der Tab „Lexware-Kosten“ abdeckt: ab Januar des Jahres mit dem ältesten Beleg (frühestens 2024) bis zum Monat des neuesten Belegs. Belege mit Datum nach heute zählen erst an ihrem Tag. ' +
+            'Für ein Jahr davor gibt es den Gewinn nur als Jahreszahl, wenn im Tab „Lexware-GuV“ eine Zeile aus dem Jahresabschluss steht.'],
           lk && gla ? ['Die alte Lücke steckt in der Lagerabnahme und zählt nicht noch einmal.'] : [], ['Alles netto.']);
       // Ohne Kosten aus Lexware (oder ohne einen Beleg) steht hier statt des Gewinns nur, was fehlt
-      if (gw) teile = seite('gewinn', 'Gewinn', 'Gewinn und Kosten', gw.hinweis ? [F.stand] : gewinnFuss);
+      if (gw) teile = seite('gewinn', 'Gewinn', 'Gewinn', gw.hinweis ? [F.stand] : gewinnFuss);
       if (gw && gw.hinweis) {
         teile.push(dashTitel('Gewinn', 'vorläufig'), h('p', { class: 'dash-fuss dash-fehlt', text: gw.hinweis }));
       } else if (gw) {
@@ -1214,7 +1248,6 @@
               [lagerName(ab.euro), eur(zahlDa(ab.euro) ? Math.abs(ab.euro) : null), zahlDa(ab.flaschen) ? (ab.ungefaehr ? '≈ ' : '') + fl(Math.abs(ab.flaschen)) + ' Fl. ' + (ab.flaschen < 0 ? 'mehr' : 'weniger') + ' im Lager' : ''],
             ]),
           ].concat(gw.nurGuv ? [] : [
-            en.geschaetzt ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Bestand teils geschätzt: Nicht jedes Lager ist gezählt, dort ist der Bestand rechnerisch.' }) : null,
             dashTitel('Wareneinsatz ' + gj, 'zur Erklärung'),
             h('p', { class: 'dash-fuss', text: 'Weggekommen, nicht gebucht: Bestand ' + woher(an) + ' plus Abfüllungen minus ' + endeName +
               ', minus Verkauftes und Gebuchtes.' }),
@@ -1256,7 +1289,7 @@
             { klasse: 'dash-summe', zellen: [gewinnName, ertragZelle(sg.gewinn), margeZelle(sg.anteil)] }].filter(Boolean));
         };
         teile.push(
-          dashTitel('Gewinn ' + gj, gw.nurGuv ? 'laut Jahresabschluss' : gw.fehler || gw.fehlerEinnahmen ? 'unvollständig' : gw.guv ? 'Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus Belegen'),
+          dashTitel('Gewinn ' + gj, gw.nurGuv || (gewinnFertig(gw) && !gw.fehler && !gw.fehlerEinnahmen) ? 'laut Jahresabschluss' : gw.fehler || gw.fehlerEinnahmen ? 'unvollständig' : gw.guv ? 'Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus Belegen'),
           // Gewählt war ein Jahr ohne Kosten aus Lexware (z. B. in den Verkäufen noch das Vorjahr): offen sagen statt still wechseln (Codex v38)
           gw.gewuenscht !== null && gw.gewuenscht !== gj ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Für ' + gw.gewuenscht + ' gibt es keine Kosten aus Lexware, deshalb steht hier ' + gj + '.' }) : null,
           // Seit v39: Monate ohne Kosten aus Lexware fehlen, unlesbare Zeilen im Tab machen den Gewinn unvollständig
@@ -1272,6 +1305,8 @@
           sg.gewinn === null && !gw.ohneEinnahmen ? h('p', { class: 'dash-fuss dash-fehlt', text: (mg.fehlt.length ? 'Für ' + mg.fehlt.join(', ') + ' fehlen die Herstellkosten (Tab Abfüllungen, Spalte „Kosten/Fl (€)“). '
             : 'Herstellkosten fehlen zum Teil. ') + 'Ohne sie gibt es keinen Wert für das Lager, deshalb steht beim Gewinn ein Strich.' }) : null,
           gewinnTreppe(),
+          // Gilt für die Zahl oben, deshalb hier und nicht im zugeklappten Abschnitt „Lager“ (Codex v52)
+          gla && gla.ende.geschaetzt ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Bestand teils geschätzt: Nicht jedes Lager ist gezählt, dort ist der Bestand rechnerisch.' }) : null,
           gla ? h('p', { class: 'dash-fuss', text: lagerName(sg.lager) + ' ' + ca({ flaschen: zahlDa(gla.abnahme.flaschen) ? Math.abs(gla.abnahme.flaschen) : null, ungefaehr: gla.abnahme.ungefaehr }) +
             ', Bestand zum ' + H.datumFormat(gla.anfang.stichtag) + ' ' + woher(gla.anfang) + '.' }) : null,
           gw.nurGuv ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Zahlen aus dem Jahresabschluss ' + gj + '. Monate und Kategorien gibt es für dieses Jahr nicht.' })
@@ -1290,22 +1325,38 @@
             ? ['Abgleich zur GuV', (gw.abgleichGuv.euro > 0 ? '+' : '') + eur(gw.abgleichGuv.euro), 'GuV minus Belegstand bis ' + (gw.bis === a.heute.slice(0, 7) ? 'heute' : H.monatName(gw.bis)) +
               ' (vor allem Buchungen ohne Beleg), enthalten im ' + H.monatName(gw.abgleichGuv.monat)]
             : ['Abgleich zur GuV', '–', 'nicht berechenbar, Einnahmen aus Belegen fehlen']]) : null,
-          fixBlock(),
-          dashTitel('Sonstige Kosten ' + gj, 'nach Kategorie'),
-          gw.kategorien.length ? [
-            gb.ring(),
-            dashTabelle('treppe', 'Sonstige Kosten ' + gj + ' nach Kategorie', [{ vorlesen: 'Kategorie' }, 'Euro', 'Anteil'],
-              gw.kategorien.map((x) => ({ balken: hochKat > 0 ? (Math.max(0, x.netto) / hochKat) * 100 : 0, zellen: [x.kategorie || 'Ohne Namen', eur(x.netto), klein(anteil(x.anteil))] }))
-                .concat([{ klasse: 'dash-summe', zellen: ['Zusammen', eur(sg.sonstige), klein('')] }])),
-          ] : dashFakten([['Sonstige Kosten', eur(0), 'noch kein Beleg in ' + gj]]),
-          lieferantenBlock(),
-          wareBlock(),
           ],
           jahresWerte.length ? [
             dashTitel('Gewinn je Jahr', jahresWerte.some((x) => x.g.nurGuv) ? undefined : 'vorläufig'),
             dashTabelle('bleibt dash-zebra', 'Einnahmen, Kosten und Gewinn je Jahr' + (jahresWerte.some((x) => x.g.nurGuv) ? ', abgeschlossene Jahre laut Jahresabschluss, die anderen vorläufig' : ', vorläufig'), gewinnKopf('Jahr'),
               jahresWerte.map((x) => gewinnZeile(String(x.jahr) + (x.g.offenAb ? ' bis ' + H.monatFormat(x.g.bis) : ''), x.g.summe))),
           ] : null);
+        // Thema „Kosten“ (seit v52): zuerst, wohin die sonstigen Kosten gehen (alle Kategorien, auch die, die der Ring in
+        // den Zahlen als „Weitere“ zusammenfasst), dann Fixkosten und Break-even, Lieferanten, Wareneinkauf. Für ein Jahr nur
+        // aus dem Jahresabschluss die Kosten der GuV-Zeile.
+        const kt = seite('kosten', 'Kosten', 'Kosten', gw.nurGuv ? [F.stand, 'Alles netto.'] : kostenFuss);
+        if (gw.nurGuv) {
+          const gv = gw.guv || {};
+          kt.push(dashTitel('Kosten ' + gj, 'laut Jahresabschluss'),
+            dashFakten([['Ware und Material', eur(sg.ware)], ['Sonstige Kosten', eur(sg.sonstige), zahlDa(gv.zinsen) && gv.zinsen !== 0 ? 'mit ' + eur(gv.zinsen) + ' Zinsen' : ''],
+              ['Zusammen', eur(zahlDa(sg.ware) && zahlDa(sg.sonstige) ? sg.ware + sg.sonstige : null), 'ohne Lagerveränderung']]),
+            h('p', { class: 'dash-fuss dash-fehlt', text: 'Zahlen aus dem Jahresabschluss ' + gj + '. Kategorien und Lieferanten gibt es für dieses Jahr nicht.' }));
+        } else {
+          kt.push(
+            gw.gewuenscht !== null && gw.gewuenscht !== gj ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Für ' + gw.gewuenscht + ' gibt es keine Kosten aus Lexware, deshalb steht hier ' + gj + '.' }) : null,
+            gw.fehler ? h('p', { class: 'dash-fuss dash-fehlt', text: (gw.fehler === 1 ? 'Eine Zeile' : gw.fehler + ' Zeilen') + ' im Tab „Lexware-Kosten“ ' +
+              (gw.fehler === 1 ? 'ist unlesbar und fehlt' : 'sind unlesbar und fehlen') + '. Die Kosten sind deshalb unvollständig.' }) : null,
+            dashTitel('Sonstige Kosten ' + gj, 'nach Kategorie'),
+            gw.kategorien.length ? [
+              gb.ring(),
+              dashTabelle('treppe', 'Sonstige Kosten ' + gj + ' nach Kategorie', [{ vorlesen: 'Kategorie' }, 'Euro', 'Anteil'],
+                gw.kategorien.map((x) => ({ balken: hochKat > 0 ? (Math.max(0, x.netto) / hochKat) * 100 : 0, zellen: [x.kategorie || 'Ohne Namen', eur(x.netto), klein(anteil(x.anteil))] }))
+                  .concat([{ klasse: 'dash-summe', zellen: ['Zusammen', eur(sg.sonstige), klein('')] }])),
+            ] : dashFakten([['Sonstige Kosten', eur(0), 'noch kein Beleg in ' + gj]]),
+            fixBlock(),
+            lieferantenBlock(),
+            wareBlock());
+        }
       }
     }
 
@@ -1452,7 +1503,7 @@
     const mehr = zd.mehr;
     const voll = !!(mehr && mehr.gesamt);
     const mg = voll ? mehr.marge : null;
-    return { ueberblick: true, vergleich: !!mehr, rohertrag: !!mg, gewinn: !!mg, abgaenge: !!(mg && mg.verluste), bestellungen: voll, kunden: voll, bestand: voll, rekorde: voll };
+    return { ueberblick: true, vergleich: !!mehr, rohertrag: !!mg, gewinn: !!mg, kosten: !!mg, abgaenge: !!(mg && mg.verluste), bestellungen: voll, kunden: voll, bestand: voll, rekorde: voll };
   }
 
   /**
@@ -1517,6 +1568,7 @@
   }
 
   /** Inhalt des Blatts zu einem Thema: Blöcke in zwei Spalten-Kästen, darunter die Fußnote. Gibt es das Thema nicht: null. */
+  let dashOffen = Object.create(null); // welche Abschnitte im offenen Blatt auf- bzw. zugeklappt wurden (Thema|Überschrift → offen)
   function zahlenInhalt(id) {
     const seiten = dashboardSeiten();
     const akt = seiten ? seiten.find((x) => x.id === id) : null;
@@ -1533,6 +1585,29 @@
     const spalten = H.spaltenTeilen(bloecke.map((b) => 1.5 + b.querySelectorAll('.dash-zeile, .dash-bestellung, .dash-kanalbalken').length
       + 1.6 * b.querySelectorAll('.dash-fakt').length + 4 * b.querySelectorAll('.dash-kacheln').length + 2 * b.querySelectorAll('.dash-fuss').length
       + Array.prototype.reduce.call(b.querySelectorAll('[data-hoehe]'), (x, e) => x + (Number(e.getAttribute('data-hoehe')) || 0), 0)));
+    // Seit v52 (Mark: das Blatt erschlägt): Jeder Abschnitt ist eine Zeile mit seiner Überschrift und klappt auf Tipp auf.
+    // Offen ist zuerst nur der erste; was man aufklappt, bleibt offen, solange das Blatt offen ist (dashOffen).
+    bloecke.forEach((b, i) => {
+      const kopf = b.firstElementChild;
+      if (!kopf || !kopf.classList.contains('dash-kopf') || b.childElementCount < 2) return;
+      const titel = kopf.querySelector('.dash-titel');
+      const schluessel = id + '|' + titel.textContent;
+      const offen = schluessel in dashOffen ? dashOffen[schluessel] : i === 0;
+      const kasten = h('div', { id: 'dash-teil-' + i, class: 'dash-teil' }, Array.from(b.children).slice(1));
+      kasten.hidden = !offen;
+      const knopf = h('button', { type: 'button', class: 'dash-auf', 'aria-expanded': offen ? 'true' : 'false', 'aria-controls': kasten.id, text: titel.textContent,
+        onclick: () => {
+          kasten.hidden = !kasten.hidden;
+          dashOffen[schluessel] = !kasten.hidden;
+          knopf.setAttribute('aria-expanded', kasten.hidden ? 'false' : 'true');
+          b.classList.toggle('offen', !kasten.hidden);
+        } });
+      titel.replaceChildren(knopf);
+      kopf.append(h('span', { class: 'chevron klapp-pfeil', 'aria-hidden': 'true' }));
+      b.classList.add('dash-klapp');
+      b.classList.toggle('offen', offen);
+      b.append(kasten);
+    });
     // Themen als Chips oben im Blatt (nur die, die es mit dem Stand gibt)
     const da = zahlenVorhanden(zahlenDaten());
     const themen = ZAHLEN_REIHE.filter((t) => da[t] && seiten.some((x) => x.id === t));
@@ -1555,6 +1630,7 @@
    */
   S.zahlenZeigen = function (id, jahr, zurueck) {
     Z.zahlenJahr = typeof jahr === 'number' ? jahr : undefined;
+    dashOffen = Object.create(null); // neu geöffnet: wieder nur der erste Abschnitt offen
     const inhalt = zahlenInhalt(id);
     if (!inhalt) return;
     S.blattZeigen('Alle Zahlen', inhalt, typeof zurueck === 'function' ? zurueck : () => document.querySelector('#app [data-zahlen="' + id + '"]'), true);
@@ -1581,7 +1657,8 @@
     const offen = alt.querySelector('.dash-rechnung-knopf[aria-expanded="true"]');
     // Tastaturfokus auf einem Chip oder auf „So wird gerechnet“: nach dem Tausch wieder dort (Codex v50)
     const f = document.activeElement;
-    const fokus = !f || !alt.contains(f) ? null : f.dataset.thema ? '.dash-themen [data-thema="' + f.dataset.thema + '"]' : f.classList.contains('dash-rechnung-knopf') ? '.dash-rechnung-knopf' : null;
+    const fokus = !f || !alt.contains(f) ? null : f.dataset.thema ? '.dash-themen [data-thema="' + f.dataset.thema + '"]' : f.classList.contains('dash-rechnung-knopf') ? '.dash-rechnung-knopf'
+      : f.classList.contains('dash-auf') ? '.dash-auf[aria-controls="' + f.getAttribute('aria-controls') + '"]' : null;
     alt.replaceWith(neu);
     themaInsBild(neu, links);
     const knopf = offen ? neu.querySelector('.dash-rechnung-knopf') : null;
@@ -1657,7 +1734,10 @@
     const gwDa = kostenDa && !(gw.ohneEinnahmen && !gw.guv);
     // Abgeschlossenes Jahr nur aus dem Jahresabschluss (seit v51, `nurGuv`): die Karte mit dem Gewinn, ohne Monate, Ring und Break-even
     const gb = kostenDa && !gw.nurGuv ? gewinnBilder(gw) : null;
-    const bildKarte = (name, titel, rechts, bild) => h('section', { class: 'karte zahlen-karte', 'aria-label': name }, dashTitel(titel, rechts), bild);
+    const bildKarte = (name, titel, rechts, bild, unten) => h('section', { class: 'karte zahlen-karte', 'aria-label': name }, dashTitel(titel, rechts), bild, unten || null);
+    // Seit v52 (Mark: „Weitere 9“ sagt nicht, wohin das Geld geht): Die Karte führt ins Blatt „Alle Zahlen“, Thema Kosten, dort stehen alle Kategorien
+    const zuKosten = () => h('button', { type: 'button', class: 'rw-knopf', 'data-zahlen': 'kosten', onclick: () => S.zahlenZeigen('kosten', jahr) },
+      h('span', { text: 'Alle Kosten' }), h('span', { class: 'chevron', 'aria-hidden': 'true' }));
 
     // Break-even: wie viele Flaschen im Monat die Fixkosten decken, gegen das, was im Schnitt verkauft wird. Die
     // Herleitung (Fixkosten je Monat, Einmaliges, Rohertrag je Flasche) steht im Blatt „Gewinn und Kosten“.
@@ -1688,13 +1768,16 @@
       // Kosten zusammen = Einnahmen − Gewinn: dieselbe Rechnung wie die große Zahl, auch bei einer Lagerzunahme
       const kosten = zahlDa(einnahmen) && zahlDa(sg.gewinn) ? einnahmen - sg.gewinn : null;
       const unvoll = !!(gw.fehler || gw.fehlerEinnahmen);
+      const vor = gewinnVorjahr(jahr);
       const art = !zahlDa(sg.gewinn) ? 'Herstellkosten fehlen zum Teil' : unvoll ? 'unvollständig, Zeilen aus Lexware sind unlesbar'
-        : (gw.nurGuv ? 'laut Jahresabschluss' : gw.guv ? 'laut Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus den Belegen in Lexware') + (gw.lager ? ', mit Lagerveränderung' : ', ohne Lager');
+        : (gewinnFertig(gw) ? 'laut Jahresabschluss' : gw.guv ? 'laut Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus den Belegen in Lexware') + (gw.lager ? ', mit Lagerveränderung' : ', ohne Lager');
       const titel = 'Gewinn ' + jahr + (gw.offenAb ? ' bis ' + H.monatFormat(gw.bis, true).split(' ')[0] : '');
       gewinnKarte = h('section', { class: 'karte jahr-karte', 'aria-label': titel },
-        h('p', { class: 'kachel-label label-zeile' }, h('span', { text: titel }), gw.nurGuv ? null : h('span', { class: 'badge', text: 'vorläufig' })),
+        h('p', { class: 'kachel-label label-zeile' }, h('span', { text: titel }), gewinnFertig(gw) ? null : h('span', { class: 'badge', text: 'vorläufig' })),
         grosseZahl('info-wert', sg.gewinn, 'gewinn', 'zahlen-held'),
-        h('p', { class: 'trend-zeile' }, zahlDa(sg.anteil) && sg.gewinn > 0 ? h('span', { class: 'aw-marge', text: marge(sg.anteil) + ' der Einnahmen' }) : null,
+        // Unter der Zahl wie bei den anderen Kennzahlen der Blick aufs Jahr davor (seit v52), sonst der Anteil an den Einnahmen
+        h('p', { class: 'trend-zeile' }, vor !== null && zahlDa(sg.gewinn) ? h('span', { class: 'aw-marge', text: (jahr - 1) + ': ' + H.euroFormat(vor) })
+          : zahlDa(sg.anteil) && sg.gewinn > 0 ? h('span', { class: 'aw-marge', text: marge(sg.anteil) + ' der Einnahmen' }) : null,
           h('span', { class: 'trend-hinweis' + (unvoll ? ' dash-fehlt' : ''), text: art })),
         geldBalken(einnahmen, kosten, teile));
     } else {
@@ -1708,7 +1791,7 @@
       gewinnKarte,
       gb && gwDa ? [h('h2', {}, h('strong', { text: 'Pro' }), ' Monat'), bildKarte('Einnahmen, Kosten und Gewinn je Monat', 'Monate ' + jahr, 'Einnahmen, Kosten, Gewinn', gb.monate())] : null,
       gb && gw.kategorien.some((y) => y.netto > 0) ? [h('h2', {}, h('strong', { text: 'Wohin' }), ' das Geld geht'),
-        bildKarte('Sonstige Kosten nach Kategorie', 'Sonstige Kosten ' + jahr, 'nach Kategorie', gb.ring())] : null,
+        bildKarte('Sonstige Kosten nach Kategorie', 'Sonstige Kosten ' + jahr, 'nach Kategorie', gb.ring(), zuKosten())] : null,
       breakEvenKarte(),
       offenKarte(),
       zahlenZeile('gewinn', 'Alle Zahlen', jahr),

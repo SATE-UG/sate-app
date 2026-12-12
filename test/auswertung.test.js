@@ -1250,16 +1250,20 @@ test('Gewinn vorläufig: Codex v38 – gewünschtes Jahr ohne Kosten, Belege, di
 
 // v39: Befunde der Codex-Gesamtprüfung zu v38 ------------------------------------------------------------------------
 
-test('v39 Gewinn: nur was der Tab Lexware-Kosten abdeckt (ab 2026, bis zum neuesten Beleg)', () => {
+test('v39 Gewinn: nur was der Tab Lexware-Kosten abdeckt (seit v52 frühestens ab 2024, bis zum neuesten Beleg)', () => {
   const heute = '2026-11-15';
   const d = gewinnDaten(heute);
-  // Ein Beleg aus 2025 im Tab macht 2025 nicht zum Gewinnjahr: gerechnet wird frühestens ab 2026
+  // Ein Beleg aus 2023 im Tab macht 2023 nicht zum Gewinnjahr: gerechnet wird frühestens ab 2024 (seit v52, vorher 2026)
+  const mit2023 = Object.assign({}, d.kosten, { zeilen: d.kosten.zeilen.concat([['2023-12', 'Sonstiges', 'Miete', 300]]), aeltestes: '2023-12-10' });
+  const g = H.gewinnRechnen(d.zeilen, d.marge, mit2023, d.abf, heute, 2023);
+  assert.deepStrictEqual([g.jahre, g.jahr, g.gewuenscht, g.summe.gewinn, g.offenAb], [[2026, 2025, 2024], 2026, 2023, 120, null]);
+  // Nur Belege aus 2023: kein Gewinn, nur ein Hinweis (auf dem Start dann keine Kachel)
+  const nur2023 = H.gewinnRechnen(d.zeilen, d.marge, { zeilen: [['2023-12', 'Sonstiges', 'Miete', 300]], belege: 1, offen: 0, neuestes: '2023-12-10', aeltestes: '2023-12-10' }, d.abf, heute, 2023);
+  assert.deepStrictEqual([nur2023.grund, nur2023.hinweis], ['belege', 'Noch keine Belege aus Lexware ab 2024.']);
+  // Hat der Tab Belege aus 2025 (das Belege-Skript liest seit 2026-12-12 ab 2024), ist 2025 ein Gewinnjahr mit Monaten
   const mit2025 = Object.assign({}, d.kosten, { zeilen: d.kosten.zeilen.concat([['2025-12', 'Sonstiges', 'Miete', 300]]), aeltestes: '2025-12-10' });
-  const g = H.gewinnRechnen(d.zeilen, d.marge, mit2025, d.abf, heute, 2025);
-  assert.deepStrictEqual([g.jahre, g.jahr, g.gewuenscht, g.summe.gewinn, g.offenAb], [[2026], 2026, 2025, 120, null]);
-  // Nur Belege aus 2025: kein Gewinn, nur ein Hinweis (auf dem Start dann keine Kachel)
-  const nur2025 = H.gewinnRechnen(d.zeilen, d.marge, { zeilen: [['2025-12', 'Sonstiges', 'Miete', 300]], belege: 1, offen: 0, neuestes: '2025-12-10', aeltestes: '2025-12-10' }, d.abf, heute, 2025);
-  assert.deepStrictEqual([nur2025.grund, nur2025.hinweis], ['belege', 'Noch keine Belege aus Lexware ab 2026.']);
+  const g25 = H.gewinnRechnen(d.zeilen, d.marge, mit2025, d.abf, heute, 2025);
+  assert.deepStrictEqual([g25.jahre, g25.jahr, g25.monate.length, g25.summe.sonstige, g25.nurGuv], [[2026, 2025], 2025, 12, 300, undefined]);
   // Ältester Beleg erst 2027 (Startdatum im Belege-Skript verschoben): 2026 ist nicht abgedeckt
   const spaet = H.gewinnRechnen(d.zeilen, d.marge, { zeilen: [], belege: 1, offen: 0, neuestes: '2027-02-01', aeltestes: '2027-02-01' }, d.abf, '2027-03-01', 2026);
   assert.deepStrictEqual([spaet.jahre, spaet.jahr, spaet.monate.map((m) => m.monat), spaet.offenAb], [[2027], 2027, ['2027-01', '2027-02'], '2027-03']);

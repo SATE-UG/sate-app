@@ -2369,8 +2369,12 @@
         flaschen: fl, ungefaehr: anfang.ungefaehr || ende.ungefaehr } } };
   }
 
-  /** Erstes Jahr mit Kosten aus Lexware: Das Belege-Skript liest Eingangsbelege ab 2026-01-01 (sate-belege, LEXWARE_KOSTEN_START_DATUM). */
-  const KOSTEN_START_JAHR = 2026;
+  /**
+   * Erstes Jahr mit Kosten aus Lexware: Das Belege-Skript liest Eingangsbelege seit 2026-12-12 ab 2024-01-01 (sate-belege,
+   * LEXWARE_KOSTEN_START_DATUM; vorher ab 2026). Solange der Tab die älteren Belege noch nicht enthält, beginnt die
+   * Abdeckung trotzdem erst im Jahr seines ältesten Belegs; 2024 und 2025 kommen bis dahin aus dem Jahresabschluss (`nurGuv`).
+   */
+  const KOSTEN_START_JAHR = 2024;
 
   /**
    * Beträge in Euro (ungerundet) so in ganze Cent runden, dass sie zusammen genau ihre gerundete Summe ergeben: abrunden,
@@ -2409,7 +2413,7 @@
    * Jahres zu Herstellkosten wert sind (`abgefuellt`: { flaschen, kosten }, kosten null, wenn einer Abfüllung die Kosten
    * fehlen; ohne Abfüllung im Jahr null). Belege noch ohne Kategorie (Art '') zählen ebenfalls nicht (`ohneArt`).
    * Gerechnet wird nur, was der Tab „Lexware-Kosten“ abdeckt (seit v39, Codex-Befund v38): ab Januar des Jahres seines
-   * ältesten Belegs (frühestens 2026, `KOSTEN_START_JAHR`) bis zum Monat des neuesten Belegs (höchstens heute). Ein
+   * ältesten Belegs (frühestens 2024, `KOSTEN_START_JAHR`) bis zum Monat des neuesten Belegs (höchstens heute). Ein
    * Monat danach hat noch keine Kosten aus Lexware und fehlt (`offenAb`), ebenso jedes Jahr davor (z. B. 2025); seit v51
    * gibt es ein Jahr davor trotzdem als Jahreszahl, wenn der Tab Lexware-GuV eine Zeile dafür hat (`nurGuv`, siehe unten).
    * Verkäufe mit Rechnungsdatum nach heute zählen noch nicht (Altzeilen ohne Datum nach ihrem Monat).
@@ -2417,7 +2421,7 @@
    * [[Monat, Art, Kategorie, netto]], belege, offen, neuestes, aeltestes, fehler }), `abfuellungen`
    * (uebersicht.abfuellungen), `heute` und `jahrWahl` (deckt der Tab das Jahr nicht ab, das neueste abgedeckte).
    * Ältere Schnittstelle ohne `aeltestes`: der früheste Monat der Zeilen. Lexware-Zeilen aus späteren Monaten zählen nicht.
-   * Ergebnis: null ohne gültiges `heute`. Ohne Kostendaten, ohne Herstellkosten oder ohne einen Beleg ab 2026 kein
+   * Ergebnis: null ohne gültiges `heute`. Ohne Kostendaten, ohne Herstellkosten oder ohne einen Beleg ab dem Startjahr kein
    * Gewinn, nur { hinweis, grund ('kosten', 'herstellkosten' oder 'belege') }. Sonst { jahre (abgedeckte, neuestes
    * zuerst), jahr, gewuenscht (`jahrWahl` als Zahl oder null; weicht es von `jahr` ab, deckt der Tab das gewünschte Jahr
    * nicht ab), summe, monate, bis (letzter gerechneter Monat), offenAb (erster Monat des Jahres bis heute, der fehlt,
@@ -2462,7 +2466,7 @@
     const keineBelege = { hinweis: 'Noch keine Belege aus Lexware.', grund: 'belege' };
     // Ohne Zeilen, aber mit Belegen (Rechnung und Gutschrift heben sich auf): Kosten 0, kein Hinweis (Codex v38)
     if (!kz.length && !(istZahl(kosten.belege) && kosten.belege > 0)) return keineBelege;
-    // Zeitraum, den der Tab abdeckt (seit v39): vom Januar des ältesten Belegs (frühestens 2026) bis zum Monat des neuesten
+    // Zeitraum, den der Tab abdeckt (seit v39): vom Januar des ältesten Belegs (frühestens 2024) bis zum Monat des neuesten
     const kMonate = kz.map((x) => x[0]).sort();
     const aeltester = datumGueltig(kosten.aeltestes) ? kosten.aeltestes.slice(0, 7) : kMonate.length ? kMonate[0] : datumGueltig(kosten.neuestes) ? kosten.neuestes.slice(0, 7) : '';
     // Ein neuester Beleg nach heute (nur von der älteren Schnittstelle, die Zukunftsbelege noch mitzählt) sagt nichts

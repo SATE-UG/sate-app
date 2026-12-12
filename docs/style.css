@@ -997,7 +997,7 @@ select:disabled, input:disabled, textarea:disabled { opacity: 0.5; }
 /* Blatt „Alle Zahlen“ (seit v50): Themen als Chips oben (reichen wie im Blatt üblich bis an den Rand), am Ende
    zugeklappt „So wird gerechnet“ mit den Sätzen zur Rechnung */
 .dash-themen { margin: 0 -20px 14px; padding: 5px 20px 6px; }
-.rw-knopf.dash-rechnung-knopf { margin: 18px 0 0; }
+.rw-knopf.dash-rechnung-knopf { margin: 0; min-height: 48px; }
 .dash-rechnung .dash-fuss { margin: 10px 0 0; }
 /* Gewählter Kanal in den Zahlen (seit v49): Chip mit Kreuz zum Abwählen, steht bei den Jahren */
 .chip-weg { display: inline-flex; align-items: center; gap: 6px; padding-right: 10px; }
@@ -1577,6 +1577,21 @@ html.luecke-unten { --unten: 10px; }
 /* Seit v36 gibt es kein eigenes Dashboard mehr: Jedes Thema hat eine Zeile in seinem Reiter und öffnet ein Blatt nur
    zu sich (ansichten.js: zahlenZeile, S.zahlenZeigen). Die Tabellen und Listen oben sind dieselben geblieben. */
 .dash-block { break-inside: avoid; }
+/* Abschnitte zum Aufklappen (seit v52, Mark: das Blatt erschlägt): jeder Abschnitt eine Zeile mit Überschrift und
+   Pfeil, zuerst ist nur der erste offen. Die ganze Zeile ist die Tippfläche (::after des Knopfs in der Überschrift). */
+.dash-klapp { border-top: 0.5px solid var(--linie); }
+.dash-klapp > .dash-kopf { position: relative; align-items: center; min-height: 48px; margin: 0; }
+.dash-klapp .dash-titel { flex: 1; min-width: 0; font-size: 16px; color: var(--text); }
+.dash-auf { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dash-auf::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+.dash-auf:focus-visible { outline: none; }
+.dash-auf:focus-visible::after { outline: 2px solid var(--text); outline-offset: 2px; }
+.dash-klapp:not(.offen) .dash-erklaerung { display: none; }
+.dash-klapp .klapp-pfeil { flex: none; margin-right: 4px; }
+.dash-klapp.offen .klapp-pfeil { transform: rotate(135deg); }
+.dash-teil { padding: 2px 0 8px; animation: rein 0.22s ease-out; }
+.dash-teil > :last-child { margin-bottom: 0; }
+.dash-spalte > .dash-block:not(.dash-klapp) { margin-bottom: 14px; }
 .dash-inhalt > .dash-fuss { margin-top: 10px; }
 /* Zeilen „Mehr Zahlen“ in den Reitern: Titel, darunter klein die Kernzahl */
 .zahlen-liste .rang-unter { margin-top: 2px; }
