@@ -905,18 +905,21 @@
   }
 
   /**
-   * Untere Leiste: klein (nur Symbole), wenn die Ansicht nach unten scrollt, wieder groß nach oben und nahe am Anfang.
-   * `vorher` = { klein, lage } vom letzten Mal; kleine Bewegungen (Gummiband, Zittern) ändern nichts. Liefert den neuen Stand.
+   * Untere Leiste: klein (nur Symbole) erst, wenn die Ansicht ganz unten angekommen ist; sonst groß (seit v48, Mark:
+   * so wirkt es in Daves Event-App, v46 und v47 schrumpften schon beim Scrollen nach unten). `lage` = scrollTop, `ende`
+   * = größter Scrollweg der Ansicht. Klein ab LEISTE_ENDE_PX vor dem Ende (auch im Gummiband darüber hinaus), wieder
+   * groß ab LEISTE_ZURUECK_PX davor, damit sie an der Grenze nicht flattert; dazwischen bleibt der Stand von `vorher`
+   * (= { klein }). Eine Ansicht, die kaum scrollt (unter LEISTE_MIN_WEG_PX), behält die große Leiste. Liefert { klein }.
    */
-  const LEISTE_KLEIN_AB_PX = 60;
-  const LEISTE_RICHTUNG_PX = 4;
-  function leisteStand(vorher, lage) {
-    const v = vorher && typeof vorher === 'object' ? vorher : { klein: false, lage: 0 };
-    const y = istZahl(lage) ? lage : 0;
-    if (y < LEISTE_KLEIN_AB_PX) return { klein: false, lage: y };
-    const alt = istZahl(v.lage) ? v.lage : 0;
-    if (Math.abs(y - alt) <= LEISTE_RICHTUNG_PX) return { klein: !!v.klein, lage: alt };
-    return { klein: y > alt, lage: y };
+  const LEISTE_ENDE_PX = 12;
+  const LEISTE_ZURUECK_PX = 72;
+  const LEISTE_MIN_WEG_PX = 160;
+  function leisteStand(vorher, lage, ende) {
+    const war = !!(vorher && typeof vorher === 'object' && vorher.klein);
+    if (!istZahl(lage) || !istZahl(ende) || ende < LEISTE_MIN_WEG_PX) return { klein: false };
+    if (lage >= ende - LEISTE_ENDE_PX) return { klein: true };
+    if (lage <= ende - LEISTE_ZURUECK_PX) return { klein: false };
+    return { klein: war };
   }
 
   // Feinschliff (Task 16): kurze Texte für Kacheln, Hinweise, Verlauf, Stepper -----------------------------------

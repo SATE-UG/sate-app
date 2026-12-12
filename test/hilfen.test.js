@@ -466,27 +466,41 @@ test('Bewegung: Parallaxe des Lichts', () => {
   assert.strictEqual(H.parallaxe(undefined), 0);
 });
 
-test('Bewegung: untere Leiste wird beim Scrollen nach unten klein, nach oben und nahe am Anfang wieder groß', () => {
-  let s = H.leisteStand(null, 0);
-  assert.deepStrictEqual(s, { klein: false, lage: 0 });
-  // nahe am Anfang immer groß
-  s = H.leisteStand(s, 40);
+test('Bewegung: untere Leiste wird erst am Seitenende klein (v48), nicht schon beim Scrollen nach unten', () => {
+  const ende = 1000;
+  // oben und mitten in der Seite groß, egal in welche Richtung gescrollt wird
+  let s = H.leisteStand(null, 0, ende);
+  assert.deepStrictEqual(s, { klein: false });
+  for (const y of [40, 100, 400, 800, 900, 600]) {
+    s = H.leisteStand(s, y, ende);
+    assert.strictEqual(s.klein, false, 'bei ' + y);
+  }
+  // kurz vor dem Ende noch groß, am Ende klein (12 px vorher), auch im Gummiband darüber hinaus
+  s = H.leisteStand(s, 980, ende);
   assert.strictEqual(s.klein, false);
-  // weiter unten nach unten: klein
-  s = H.leisteStand(s, 100);
-  assert.deepStrictEqual(s, { klein: true, lage: 100 });
-  // kleine Bewegungen (Zittern, Gummiband) ändern nichts und verschieben den Bezug nicht
-  s = H.leisteStand(s, 98);
-  assert.deepStrictEqual(s, { klein: true, lage: 100 });
-  s = H.leisteStand(s, 96);
-  assert.deepStrictEqual(s, { klein: true, lage: 100 }, 'langsames Scrollen summiert sich erst über 4 px');
-  s = H.leisteStand(s, 95);
-  assert.deepStrictEqual(s, { klein: false, lage: 95 }, 'nach oben: wieder groß');
-  s = H.leisteStand(s, 400);
+  s = H.leisteStand(s, 988, ende);
   assert.strictEqual(s.klein, true);
-  s = H.leisteStand(s, 30);
-  assert.deepStrictEqual(s, { klein: false, lage: 30 }, 'nahe am Anfang groß');
+  s = H.leisteStand(s, 1000, ende);
+  assert.strictEqual(s.klein, true);
+  s = H.leisteStand(s, 1040, ende);
+  assert.strictEqual(s.klein, true, 'Gummiband über das Ende hinaus');
+  // ein Stück zurück bleibt sie klein (kein Flattern an der Grenze), erst 72 px vor dem Ende wieder groß
+  s = H.leisteStand(s, 950, ende);
+  assert.strictEqual(s.klein, true);
+  s = H.leisteStand(s, 929, ende);
+  assert.strictEqual(s.klein, true);
+  assert.strictEqual(H.leisteStand({ klein: true }, 928, ende).klein, false, 'genau 72 px vor dem Ende wieder groß');
+  s = H.leisteStand(s, 927, ende);
+  assert.strictEqual(s.klein, false);
+  // im Zwischenbereich bleibt auch „groß“ groß
+  s = H.leisteStand(s, 960, ende);
+  assert.strictEqual(s.klein, false);
+  // eine Ansicht, die kaum oder gar nicht scrollt, behält die große Leiste
+  assert.deepStrictEqual(H.leisteStand({ klein: true }, 0, 0), { klein: false });
+  assert.deepStrictEqual(H.leisteStand(null, 150, 150), { klein: false });
+  assert.deepStrictEqual(H.leisteStand(null, 160, 160), { klein: true });
   // Unsinn bleibt harmlos
-  assert.deepStrictEqual(H.leisteStand(undefined, NaN), { klein: false, lage: 0 });
-  assert.deepStrictEqual(H.leisteStand({ klein: true, lage: 'x' }, 200), { klein: true, lage: 200 });
+  assert.deepStrictEqual(H.leisteStand(undefined, NaN, 500), { klein: false });
+  assert.deepStrictEqual(H.leisteStand({ klein: true }, 200, undefined), { klein: false });
+  assert.deepStrictEqual(H.leisteStand('x', 495, 500), { klein: true });
 });

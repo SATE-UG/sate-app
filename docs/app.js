@@ -192,13 +192,13 @@
   S.kopfTitel = kopfTitel;
 
   /**
-   * Untere Leiste (seit v46, wie in Daves Event-App): Scrollt die Ansicht nach unten, schrumpft die Leiste auf die
-   * Symbole; nach oben oder nahe am Anfang ist sie wieder groß (H.leisteStand). Ein Blatt scrollt für sich und ändert nichts.
+   * Untere Leiste (seit v46, wie in Daves Event-App): Ist die Ansicht ganz unten angekommen, schrumpft die Leiste auf
+   * die Symbole; sonst ist sie groß (H.leisteStand; v46 und v47 schrumpften schon beim Scrollen nach unten, seit v48
+   * erst am Seitenende). Ein Blatt scrollt für sich und ändert nichts.
    */
-  let leiste5 = { klein: false, lage: 0 };
+  let leiste5 = { klein: false };
   function leisteGroesse(sek) {
-    // Das Gummiband von iOS über das Ende hinaus zählt wie das Ende: Sonst würde die Leiste beim Zurückfedern groß
-    leiste5 = H.leisteStand(leiste5, Math.min(sek.scrollTop, Math.max(0, sek.scrollHeight - sek.clientHeight)));
+    leiste5 = H.leisteStand(leiste5, sek.scrollTop, Math.max(0, sek.scrollHeight - sek.clientHeight));
     const b = el('leiste');
     if (b.classList.contains('klein') !== leiste5.klein) b.classList.toggle('klein', leiste5.klein);
   }
@@ -223,9 +223,9 @@
     const alt = el('ansicht-' + Z.ansicht);
     const fokusWeg = wechsel && alt && alt.contains(document.activeElement);
     Z.ansicht = a;
-    // Neue Ansicht: Leiste wieder groß, die Richtung zählt ab ihrer Lage neu
-    leiste5 = { klein: false, lage: el('ansicht-' + a).scrollTop };
-    el('leiste').classList.remove('klein');
+    // Neue Ansicht: Die Leiste richtet sich nach ihrer Lage (klein nur, wenn sie schon ganz unten steht)
+    leiste5 = { klein: false };
+    leisteGroesse(el('ansicht-' + a));
     if (typeof S.lichtFolgen === 'function') S.lichtFolgen(el('ansicht-' + a).scrollTop); // Parallaxe passend zur neuen Ansicht
     reiterMarkieren(a);
     ANSICHTEN.forEach((n) => { el('ansicht-' + n).inert = n !== a; });
@@ -331,6 +331,16 @@
     kopfTitel();
     leisteGroesse(el('ansicht-' + n));
   }, { passive: true }));
+  // Die Leiste richtet sich nach dem Scrollweg bis zum Ende. Der ändert sich auch ohne Scrollen (Daten geladen, Abschnitt
+  // aufgeklappt, Gerät gedreht): dann neu bestimmen. Beobachtet werden die Ansichten und ihre festen Kinder (Codex v48).
+  if (typeof window.ResizeObserver === 'function') {
+    const hoehenWaechter = new window.ResizeObserver(() => leisteGroesse(el('ansicht-' + Z.ansicht)));
+    ANSICHTEN.forEach((n) => {
+      const sek = el('ansicht-' + n);
+      hoehenWaechter.observe(sek);
+      Array.from(sek.children).forEach((kind) => hoehenWaechter.observe(kind));
+    });
+  }
 
   // Fußzeile „Trink SATE!“ ans Ende jeder Ansicht (die der Seite ist angemeldet ausgeblendet)
   const fuss = document.querySelector('.seite > .fuss');

@@ -648,7 +648,7 @@ test('PWA: sichtbares Glas und Bewegung (v46, zurückhaltender seit v47) – Inh
   assert.match(app, /document\.documentElement\.style\.setProperty\('--kopf-h', h \+ 'px'\);/);
   assert.match(app, /const h = el\('app'\)\.hidden \? 0 : Math\.max\(0, Math\.round\(appKopf\.getBoundingClientRect\(\)\.bottom - seite\.getBoundingClientRect\(\)\.top\)\);/);
   assert.match(app, /\[document\.querySelector\('\.kopf'\), appKopf, el\('update'\)\]\.forEach\(\(e\) => waechter\.observe\(e\)\);/);
-  // Leiste: helles, durchsichtiges Glas ohne Abdunkelung darunter; klein beim Scrollen nach unten (gerechnet in hilfen.js)
+  // Leiste: durchsichtiges Glas ohne Abdunkelung darunter; klein erst am Seitenende (seit v48, gerechnet in hilfen.js)
   assert.doesNotMatch(css, /body\.mit-leiste::after/, 'nichts dunkelt den Inhalt unter der Leiste ab');
   assert.match(css, /--glas: rgba\(28, 24, 20, 0\.45\);/, 'Leiste durchsichtig, dunkel und ohne Blaustich (v47, Daves Ton)');
   assert.match(css, /\n\.leiste\.klein \{ width: min\(calc\(100% - 24px - env\(safe-area-inset-left\) - env\(safe-area-inset-right\)\), 292px\); \}/);
@@ -678,8 +678,12 @@ test('PWA: sichtbares Glas und Bewegung (v46, zurückhaltender seit v47) – Inh
     assert.ok(b <= r && b <= g, 'Rückfallfarbe ohne Blaustich: ' + m[0]);
   }
   assert.match(css, /--fest: #1A1918;/);
-  assert.match(app, /leiste5 = H\.leisteStand\(leiste5, Math\.min\(sek\.scrollTop, Math\.max\(0, sek\.scrollHeight - sek\.clientHeight\)\)\);/, 'Gummiband am Ende zählt wie das Ende');
-  assert.match(app, /leiste5 = \{ klein: false, lage: el\('ansicht-' \+ a\)\.scrollTop \};\s*el\('leiste'\)\.classList\.remove\('klein'\);\s*if \(typeof S\.lichtFolgen === 'function'\) S\.lichtFolgen\(el\('ansicht-' \+ a\)\.scrollTop\);/, 'neue Ansicht: Leiste wieder groß, Licht passend');
+  assert.match(app, /leiste5 = H\.leisteStand\(leiste5, sek\.scrollTop, Math\.max\(0, sek\.scrollHeight - sek\.clientHeight\)\);/, 'klein erst am Seitenende (v48)');
+  assert.match(lies('docs/hilfen.js'), /if \(lage >= ende - LEISTE_ENDE_PX\) return \{ klein: true \};\s*if \(lage <= ende - LEISTE_ZURUECK_PX\) return \{ klein: false \};/);
+  // Ändert sich die Höhe des Inhalts ohne Scrollen (Laden, Aufklappen, Drehen), wird die Leiste neu bestimmt (Codex v48)
+  assert.match(app, /const hoehenWaechter = new window\.ResizeObserver\(\(\) => leisteGroesse\(el\('ansicht-' \+ Z\.ansicht\)\)\);/);
+  assert.match(app, /hoehenWaechter\.observe\(sek\);\s*Array\.from\(sek\.children\)\.forEach\(\(kind\) => hoehenWaechter\.observe\(kind\)\);/);
+  assert.match(app, /leiste5 = \{ klein: false \};\s*leisteGroesse\(el\('ansicht-' \+ a\)\);\s*if \(typeof S\.lichtFolgen === 'function'\) S\.lichtFolgen\(el\('ansicht-' \+ a\)\.scrollTop\);/, 'neue Ansicht: Leiste nach ihrer Lage, Licht passend');
   assert.match(app, /if \(!ja && typeof S\.lichtFolgen === 'function'\) S\.lichtFolgen\(0\);/, 'abgemeldet: Licht zurück');
   // Die Beschriftung bleibt für Vorleser am Knopf (nur optisch weg), die Reiter bleiben fünf
   assert.strictEqual((html.slice(html.indexOf('<nav id="leiste"'), html.indexOf('</nav>')).match(/<span>[^<]+<\/span>/g) || []).length, 5);

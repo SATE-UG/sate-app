@@ -1,7 +1,7 @@
 /* SATE-App: schwarzer Grund mit lebendigem Licht dahinter, iOS-Systemschrift. Seit v45 im Glas-Look von iOS 26 wie
    Daves Event-App (events.trinksate.de, Brand-Kit v0.1), seit v46 deutlich sichtbar (Mark 2026-12-12: v45 sah man kaum,
    „bei Dave ist alles viel dynamischer und im Hintergrund so verschwommen“): Der Inhalt läuft unter Kopf und Leiste
-   durch und wird dort unscharf, die Leiste ist dunkles, durchsichtiges Glas (seit v47 ohne Blaustich) und schrumpft beim Scrollen nach unten auf
+   durch und wird dort unscharf, die Leiste ist dunkles, durchsichtiges Glas (seit v47 ohne Blaustich) und schrumpft am Seitenende auf
    die Symbole, jeder Abschnitt (`.karte`) liegt auf einer Milchglas-Karte über die volle Breite (keine kleinen Kacheln
    nebeneinander, das „Domino“ von vor v43 kommt nicht zurück; in den Blättern bleibt der Inhalt flach, dort ist das
    Blatt das Glas). Das Licht dahinter driftet, leuchtet beim Tippen und Scrollen auf und blitzt schwach unter dem Finger
@@ -1196,8 +1196,8 @@ html.luecke-unten { --unten: 10px; }
 /* Untere Leiste (seit v28 wie die Tab-Bar von iOS 26, seit v46 durchsichtiges Glas wie in Daves Event-App):
    schwebende Kapsel mit Symbol + Text. Der Inhalt läuft sichtbar und unscharf darunter durch, nichts dunkelt ihn ab.
    Hinter dem gewählten Reiter liegt ein Daumen aus hellerem Glas, der beim Wischen zwischen den Ansichten mitläuft
-   (--pos = 0 … 4, setzt app.js) und unter dem Finger anschwillt. Scrollt die Ansicht nach unten, schrumpft die Leiste
-   auf die Symbole (`.klein`, app.js); nach oben oder ganz oben ist sie wieder groß. */
+   (--pos = 0 … 4, setzt app.js) und unter dem Finger anschwillt. Ist die Ansicht ganz unten angekommen, schrumpft
+   die Leiste auf die Symbole (`.klein`, app.js; seit v48 erst am Seitenende, vorher schon beim Scrollen nach unten). */
 .leiste {
   position: fixed;
   left: 0;
