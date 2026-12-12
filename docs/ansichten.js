@@ -1093,7 +1093,8 @@
           'zu Herstellkosten. Der Bestand jetzt zählt nach First in, First out zu den Kosten der jüngsten Abfüllungen. Die Lagerabnahme ist eine Jahreszahl und steht in den Monaten bei der jüngsten Inventur (sonst im letzten Monat).',
         'Aufteilung des Wareneinsatzes (Lagerabnahme plus Abfüllungen des Jahres zu Herstellkosten): verkaufte Flaschen nach First in, First out, gebuchte Abgänge (Promo, Eigenverbrauch, Bruch, Schwund) und der Rest, der weggekommen ist, ohne dass er irgendwo eingetragen wurde. Nur zur Erklärung, der Gewinn ändert sich dadurch nicht.']
         .concat(gla && (gla.anfang.ungefaehr || gla.ende.ungefaehr) ? ['Der Jahresabschluss nennt den Bestand nur in Euro. Die Flaschen dazu sind geschätzt (≈): Betrag geteilt durch die Herstellkosten der damals jüngsten Abfüllung.'] : [],
-          ['Gerechnet nur für die Monate, die der Tab „Lexware-Kosten“ abdeckt: ab Januar des Jahres mit dem ältesten Beleg (frühestens 2026) bis zum Monat des neuesten Belegs. Belege mit Datum nach heute zählen erst an ihrem Tag.',
+          ['Gerechnet nur für die Monate, die der Tab „Lexware-Kosten“ abdeckt: ab Januar des Jahres mit dem ältesten Beleg (frühestens 2026) bis zum Monat des neuesten Belegs. Belege mit Datum nach heute zählen erst an ihrem Tag. ' +
+            'Für ein Jahr davor gibt es den Gewinn nur als Jahreszahl, wenn im Tab „Lexware-GuV“ eine Zeile aus dem Jahresabschluss steht.',
             'Fixkosten pro Monat: Durchschnitt der sonstigen Kosten aus den vollen Monaten (ohne den laufenden). Nicht mitgerechnet wird Einmaliges: eine Kategorie, die nur in einem Monat Kosten hat, wenn der Betrag größer ist als ein typischer Monat (Median). ' +
               'Break-even: Fixkosten geteilt durch den Rohertrag je verkaufter Flasche (Verkäufe der App) in denselben Monaten, aufgerundet. Promo, Bruch und Schwund sind darin nicht eingerechnet.',
             'Wareneinkauf laut Lexware neben den Abfüllungen des Jahres zu Herstellkosten: Ein Unterschied ist normal, wenn Material für die nächste Abfüllung schon gekauft ist oder eine Rechnung in ein anderes Jahr fällt.'],
@@ -1116,8 +1117,9 @@
         const gewinnZeile = (name, x, extra) => Object.assign({ zellen: [name, eur(x.umsatz), leise(eur(x.kosten)), ertragZelle(x.gewinn)] }, extra);
         const jahresWerte = gw.jahre.length > 1 ? gw.jahre.map((jj) => ({ jahr: jj, g: jj === gj ? gw : gewinnFuer(jj) })).filter((x) => x.g && !x.g.hinweis) : [];
         // Kosten im Detail (seit v40, Lexware-API Task 15): Fixkosten und Break-even, Lieferanten, Wareneinkauf
-        const gb = gewinnBilder(gw);
-        const kd = gb.kd;
+        // Abgeschlossenes Jahr nur aus dem Jahresabschluss (seit v51): Treppe, Lager und die Jahre, sonst nichts
+        const gb = gw.nurGuv ? null : gewinnBilder(gw);
+        const kd = gb ? gb.kd : null;
         const monatIm = (m) => H.monatName(m);
         // Fixkosten pro Monat und Break-even in Flaschen; vor drei vollen Monaten nur, ab wann es sie gibt
         const fixBlock = () => {
@@ -1206,10 +1208,12 @@
           return [
             dashTitel('Lager ' + gj, woher(an)),
             dashFakten([
-              ['Bestand ' + H.datumFormat(an.stichtag), eur(an.euro), woher(an) + ', ' + ca(an)],
-              [endeName, eur(en.euro), ca(en) + (en.quelle === 'heute' ? ' zu Kosten der jüngsten Abfüllungen' : ', ' + woher(en))],
+              // Ohne bekannte Flaschen (Jahresabschluss vor der ersten Abfüllung im Tab) nur die Herkunft, kein Strich (v51)
+              ['Bestand ' + H.datumFormat(an.stichtag), eur(an.euro), woher(an) + (zahlDa(an.flaschen) ? ', ' + ca(an) : '')],
+              [endeName, eur(en.euro), zahlDa(en.flaschen) ? ca(en) + (en.quelle === 'heute' ? ' zu Kosten der jüngsten Abfüllungen' : ', ' + woher(en)) : en.quelle === 'heute' ? '' : woher(en)],
               [lagerName(ab.euro), eur(zahlDa(ab.euro) ? Math.abs(ab.euro) : null), zahlDa(ab.flaschen) ? (ab.ungefaehr ? '≈ ' : '') + fl(Math.abs(ab.flaschen)) + ' Fl. ' + (ab.flaschen < 0 ? 'mehr' : 'weniger') + ' im Lager' : ''],
             ]),
+          ].concat(gw.nurGuv ? [] : [
             en.geschaetzt ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Bestand teils geschätzt: Nicht jedes Lager ist gezählt, dort ist der Bestand rechnerisch.' }) : null,
             dashTitel('Wareneinsatz ' + gj, 'zur Erklärung'),
             h('p', { class: 'dash-fuss', text: 'Weggekommen, nicht gebucht: Bestand ' + woher(an) + ' plus Abfüllungen minus ' + endeName +
@@ -1223,7 +1227,7 @@
               { klasse: 'dash-lagerdiff', zellen: ['Weggekommen', ca(wg), eur(wg.euro)] }]),
             h('p', { class: 'dash-fuss', text: 'Verkauft: Herstellkosten nach First in, First out. Gebucht weg: Promo, Eigenverbrauch, Bruch und Schwund aus Nachzählungen. ' +
               'Weggekommen: der Rest, nirgends eingetragen' + (zahlDa(wg.euro) && wg.euro < 0 ? ' (unter 0: mehr da als gerechnet)' : '') + '.' }),
-          ];
+          ]);
         };
         // Treppe (seit v42): mit Zeile im Tab Lexware-GuV genau deren Positionen, sonst der Nachbau aus den Belegen; darunter
         // die Lagerabnahme und der Gewinn (steuerlich, vorläufig)
@@ -1240,7 +1244,7 @@
               { zellen: ['Materialaufwand', minus(gv.material), vomGuv(gv.material)] },
               { zellen: ['Sonstige Aufwendungen', minus(gv.aufwand), vomGuv(gv.aufwand)] },
               zahlDa(gv.zinsen) && gv.zinsen !== 0 ? { zellen: ['Zinsen', minus(gv.zinsen), vomGuv(gv.zinsen)] } : null,
-              { klasse: 'dash-summe', zellen: [nameMit('Ergebnis', 'laut Lexware'), ertragZelle(gv.ergebnis), vomGuv(gv.ergebnis)] },
+              { klasse: 'dash-summe', zellen: [nameMit('Ergebnis', gw.nurGuv ? 'ohne Lager' : 'laut Lexware'), ertragZelle(gv.ergebnis), vomGuv(gv.ergebnis)] },
               lagerZeile(),
               { klasse: 'dash-summe', zellen: [gewinnName, ertragZelle(sg.gewinn), margeZelle(sg.anteil)] }].filter(Boolean));
           }
@@ -1252,7 +1256,7 @@
             { klasse: 'dash-summe', zellen: [gewinnName, ertragZelle(sg.gewinn), margeZelle(sg.anteil)] }].filter(Boolean));
         };
         teile.push(
-          dashTitel('Gewinn ' + gj, gw.fehler || gw.fehlerEinnahmen ? 'unvollständig' : gw.guv ? 'Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus Belegen'),
+          dashTitel('Gewinn ' + gj, gw.nurGuv ? 'laut Jahresabschluss' : gw.fehler || gw.fehlerEinnahmen ? 'unvollständig' : gw.guv ? 'Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus Belegen'),
           // Gewählt war ein Jahr ohne Kosten aus Lexware (z. B. in den Verkäufen noch das Vorjahr): offen sagen statt still wechseln (Codex v38)
           gw.gewuenscht !== null && gw.gewuenscht !== gj ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Für ' + gw.gewuenscht + ' gibt es keine Kosten aus Lexware, deshalb steht hier ' + gj + '.' }) : null,
           // Seit v39: Monate ohne Kosten aus Lexware fehlen, unlesbare Zeilen im Tab machen den Gewinn unvollständig
@@ -1270,9 +1274,11 @@
           gewinnTreppe(),
           gla ? h('p', { class: 'dash-fuss', text: lagerName(sg.lager) + ' ' + ca({ flaschen: zahlDa(gla.abnahme.flaschen) ? Math.abs(gla.abnahme.flaschen) : null, ungefaehr: gla.abnahme.ungefaehr }) +
             ', Bestand zum ' + H.datumFormat(gla.anfang.stichtag) + ' ' + woher(gla.anfang) + '.' }) : null,
-          h('p', { class: 'dash-fuss dash-fehlt', text: (gw.guv ? 'Stand: Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) + ', Belege täglich' : 'Stand: Lexware, täglich, aus Belegen, ohne Buchungen ohne Beleg') +
+          gw.nurGuv ? h('p', { class: 'dash-fuss dash-fehlt', text: 'Zahlen aus dem Jahresabschluss ' + gj + '. Monate und Kategorien gibt es für dieses Jahr nicht.' })
+            : h('p', { class: 'dash-fuss dash-fehlt', text: (gw.guv ? 'Stand: Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) + ', Belege täglich' : 'Stand: Lexware, täglich, aus Belegen, ohne Buchungen ohne Beleg') +
             (gw.neuestes ? ', neuester Beleg vom ' + H.datumText(gw.neuestes) : '') + '. Wie GuV in Lexware plus Lagerveränderung. Buchungen ohne Beleg fehlen' + (gw.guv ? ' nur in den Monaten.' : '.') }),
           lagerBlock(),
+          gw.nurGuv ? null : [
           // Seit v40: die Monate als Bild (Umsatz und Kosten als Balken, Gewinn als Linie), die Zahlen in der Tabelle darunter
           dashTitel('Monate ' + gj, 'Einnahmen, Kosten, Gewinn'),
           gb.monate(),
@@ -1294,9 +1300,10 @@
           ] : dashFakten([['Sonstige Kosten', eur(0), 'noch kein Beleg in ' + gj]]),
           lieferantenBlock(),
           wareBlock(),
+          ],
           jahresWerte.length ? [
-            dashTitel('Gewinn je Jahr', 'vorläufig'),
-            dashTabelle('bleibt dash-zebra', 'Einnahmen, Kosten und vorläufiger Gewinn je Jahr', gewinnKopf('Jahr'),
+            dashTitel('Gewinn je Jahr', jahresWerte.some((x) => x.g.nurGuv) ? undefined : 'vorläufig'),
+            dashTabelle('bleibt dash-zebra', 'Einnahmen, Kosten und Gewinn je Jahr' + (jahresWerte.some((x) => x.g.nurGuv) ? ', abgeschlossene Jahre laut Jahresabschluss, die anderen vorläufig' : ', vorläufig'), gewinnKopf('Jahr'),
               jahresWerte.map((x) => gewinnZeile(String(x.jahr) + (x.g.offenAb ? ' bis ' + H.monatFormat(x.g.bis) : ''), x.g.summe))),
           ] : null);
       }
@@ -1648,7 +1655,8 @@
     // GuV-Zeile; fehlen nur die, bleiben Kostenring und Break-even stehen (Codex v43)
     const kostenDa = !!gw && !gw.hinweis && gw.jahr === jahr;
     const gwDa = kostenDa && !(gw.ohneEinnahmen && !gw.guv);
-    const gb = kostenDa ? gewinnBilder(gw) : null;
+    // Abgeschlossenes Jahr nur aus dem Jahresabschluss (seit v51, `nurGuv`): die Karte mit dem Gewinn, ohne Monate, Ring und Break-even
+    const gb = kostenDa && !gw.nurGuv ? gewinnBilder(gw) : null;
     const bildKarte = (name, titel, rechts, bild) => h('section', { class: 'karte zahlen-karte', 'aria-label': name }, dashTitel(titel, rechts), bild);
 
     // Break-even: wie viele Flaschen im Monat die Fixkosten decken, gegen das, was im Schnitt verkauft wird. Die
@@ -1681,10 +1689,10 @@
       const kosten = zahlDa(einnahmen) && zahlDa(sg.gewinn) ? einnahmen - sg.gewinn : null;
       const unvoll = !!(gw.fehler || gw.fehlerEinnahmen);
       const art = !zahlDa(sg.gewinn) ? 'Herstellkosten fehlen zum Teil' : unvoll ? 'unvollständig, Zeilen aus Lexware sind unlesbar'
-        : (gw.guv ? 'laut Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus den Belegen in Lexware') + (gw.lager ? ', mit Lagerveränderung' : ', ohne Lager');
+        : (gw.nurGuv ? 'laut Jahresabschluss' : gw.guv ? 'laut Lexware-GuV vom ' + H.datumFormat(gw.guv.stand) : 'aus den Belegen in Lexware') + (gw.lager ? ', mit Lagerveränderung' : ', ohne Lager');
       const titel = 'Gewinn ' + jahr + (gw.offenAb ? ' bis ' + H.monatFormat(gw.bis, true).split(' ')[0] : '');
       gewinnKarte = h('section', { class: 'karte jahr-karte', 'aria-label': titel },
-        h('p', { class: 'kachel-label label-zeile' }, h('span', { text: titel }), h('span', { class: 'badge', text: 'vorläufig' })),
+        h('p', { class: 'kachel-label label-zeile' }, h('span', { text: titel }), gw.nurGuv ? null : h('span', { class: 'badge', text: 'vorläufig' })),
         grosseZahl('info-wert', sg.gewinn, 'gewinn', 'zahlen-held'),
         h('p', { class: 'trend-zeile' }, zahlDa(sg.anteil) && sg.gewinn > 0 ? h('span', { class: 'aw-marge', text: marge(sg.anteil) + ' der Einnahmen' }) : null,
           h('span', { class: 'trend-hinweis' + (unvoll ? ' dash-fehlt' : ''), text: art })),
@@ -2114,11 +2122,16 @@
     if (!gewinn && x.kanal !== Z.verkaufKanal) { Z.verkaufKanal = x.kanal; x = rechnen(jahr0); }
     // Noch nichts gewählt und im laufenden Jahr noch kein Verkauf (Anfang Januar): das neueste Jahr mit Verkäufen
     if (ohneJahr && x.jahr === null && x.jahre.length) x = rechnen(x.jahre[0]);
+    // Unter „Gewinn“ gibt es seit v51 auch abgeschlossene Jahre aus dem Jahresabschluss (Tab Lexware-GuV), selbst wenn die
+    // App für das Jahr keine Verkäufe kennt (z. B. 2024): Die Jahres-Chips zeigen dann alle Jahre mit Verkäufen oder Gewinn
+    const gwJahre = gewinn && x.mitKosten ? ((gewinnFuer(typeof jahr0 === 'number' ? jahr0 : null) || {}).jahre || []) : [];
+    const gewinnJahre = Array.from(new Set(x.jahre.concat(gwJahre))).sort((p, q) => q - p);
+    if (gewinn && x.mitKosten && x.jahr === null && typeof jahr0 === 'number' && gwJahre.indexOf(jahr0) >= 0) x = Object.assign({}, x, { jahr: jahr0 });
     // Ohne Herstellkosten gibt es weder Rohertrag noch Gewinn: Die Rechnung fällt dann auf Flaschen zurück
     const g = gewinn && x.mitKosten && x.jahr !== null ? 'gewinn' : x.kennzahl;
     // Die Wahl „Alle Jahre“ (null) bleibt wie der Kanal gemerkt, wenn man kurz den Gewinn ansieht (Codex v43)
     Object.assign(Z, { diagramm: g }, g === 'gewinn' ? (Z.verkaufJahr === null ? null : { verkaufJahr: x.jahr }) : { verkaufJahr: x.jahr, verkaufKanal: x.kanal });
-    if (g === 'gewinn') return { x: x, g: g, jv: null, davor: false, laeuft: x.jahr === Number(a.heute.slice(0, 4)), werte: x.werte, heute: a.heute, jahre: [] };
+    if (g === 'gewinn') return { x: x, g: g, jv: null, davor: false, laeuft: x.jahr === Number(a.heute.slice(0, 4)), werte: x.werte, heute: a.heute, jahre: [], gewinnJahre: gewinnJahre };
     const davor = x.jahr !== null && x.jahre.indexOf(x.jahr - 1) >= 0;
     const jv = x.jahr === null ? null : H.jahresVergleich(x.werte, a.heute, x.jahr);
     // Erstes Jahr: kein Jahr davor, also auch keine Linie und keine Balken dafür
@@ -2201,7 +2214,7 @@
     const gewinn = v.g === 'gewinn';
     // Seit v49 keine eigene Chip-Reihe für die Kanäle mehr (eine Reihe Bedienelemente weniger): Einen Kanal wählt man
     // unten durch Tipp auf seine Zeile; der gewählte steht dann als Chip mit Kreuz neben den Jahren und lässt sich dort abwählen
-    const jahrReihe = wahlChips('Zeitraum', 'jahr', x.jahre.map((j) => [j, String(j)]).concat(gewinn ? [] : [[null, 'Alle Jahre']]), x.jahr, (w) => waehlen({ verkaufJahr: w }));
+    const jahrReihe = wahlChips('Zeitraum', 'jahr', (gewinn && v.gewinnJahre ? v.gewinnJahre : x.jahre).map((j) => [j, String(j)]).concat(gewinn ? [] : [[null, 'Alle Jahre']]), x.jahr, (w) => waehlen({ verkaufJahr: w }));
     if (!gewinn && x.kanal) {
       jahrReihe.append(h('button', { type: 'button', class: 'chip chip-weg', 'aria-pressed': 'true', 'data-fokus': 'kanal:weg', 'aria-label': 'Kanal ' + x.kanal + ' abwählen',
         onclick: (ev) => {

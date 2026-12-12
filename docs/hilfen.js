@@ -2410,7 +2410,8 @@
    * fehlen; ohne Abfüllung im Jahr null). Belege noch ohne Kategorie (Art '') zählen ebenfalls nicht (`ohneArt`).
    * Gerechnet wird nur, was der Tab „Lexware-Kosten“ abdeckt (seit v39, Codex-Befund v38): ab Januar des Jahres seines
    * ältesten Belegs (frühestens 2026, `KOSTEN_START_JAHR`) bis zum Monat des neuesten Belegs (höchstens heute). Ein
-   * Monat danach hat noch keine Kosten aus Lexware und fehlt (`offenAb`), ebenso jedes Jahr davor (z. B. 2025).
+   * Monat danach hat noch keine Kosten aus Lexware und fehlt (`offenAb`), ebenso jedes Jahr davor (z. B. 2025); seit v51
+   * gibt es ein Jahr davor trotzdem als Jahreszahl, wenn der Tab Lexware-GuV eine Zeile dafür hat (`nurGuv`, siehe unten).
    * Verkäufe mit Rechnungsdatum nach heute zählen noch nicht (Altzeilen ohne Datum nach ihrem Monat).
    * Eingaben: `zeilen` (verkaufZeilen), `marge` (dashboardMehr(…).marge), `kosten` (uebersicht.kosten: { zeilen:
    * [[Monat, Art, Kategorie, netto]], belege, offen, neuestes, aeltestes, fehler }), `abfuellungen`
@@ -2482,7 +2483,16 @@
     const standJahr = lexware ? Math.max(Number(stand.slice(0, 4)), diesesJahr) : Number(stand.slice(0, 4));
     const jahre = [];
     for (let j = standJahr; j >= startJahr; j--) jahre.push(j);
+    // Abgeschlossene Jahre vor den Belegen (seit v51, Mark 2026-12-12: 2025 und 2024 sollen nicht leer sein): Steht im
+    // Tab Lexware-GuV eine Zeile für ein Jahr vor `startJahr` (von Hand aus dem Jahresabschluss), gibt es dessen
+    // Jahresgewinn auch ohne Belege (`nurGuv`): Ergebnis der Zeile minus Lagerabnahme, Einnahmen und Kosten aus der Zeile.
+    // Monate, Kategorien, Fixkosten und Abgleich gibt es dafür nicht. Gewählt wird so ein Jahr nur ausdrücklich.
+    (lexware && Array.isArray(extra.guv) ? extra.guv : [])
+      // Jahr wie in der Schnittstelle begrenzt (2000 bis 2100): Ein unsinniges Jahr liefe sonst endlos durch die Monate (Codex v51)
+      .filter((x) => x && istZahl(x.jahr) && Math.floor(x.jahr) === x.jahr && x.jahr >= 2000 && x.jahr <= 2100 && x.jahr < startJahr && istZahl(x.ergebnis))
+      .map((x) => x.jahr).sort((a, b) => b - a).forEach((j) => { if (jahre.indexOf(j) < 0) jahre.push(j); });
     const jahr = jahre.indexOf(jahrWahl) >= 0 ? jahrWahl : jahre[0];
+    const nurGuv = jahr < startJahr;
     const ende = jahr === diesesJahr ? jetzt : jahr + '-12';
     const bis = lexware ? ende : jahr === standJahr ? stand : jahr + '-12';
     const leer = () => ({ umsatz: 0, wareneinsatz: 0, weg: 0, sonstige: 0, einnahmen: 0, ware: 0, lager: 0, offenWare: false, offenWeg: false, offenLager: false });
@@ -2607,7 +2617,17 @@
       if (!g) return x;
       const lagerC = ab ? jahrCent.lager : 0;
       const gewinn = lagerC === null ? null : guvCent - lagerC;
-      return Object.assign(x, { gewinn: euro(gewinn), anteil: gewinn !== null && g.umsatz > 0 ? zehntel((gewinn / 100 / g.umsatz) * 100) : null });
+      Object.assign(x, { gewinn: euro(gewinn), anteil: gewinn !== null && g.umsatz > 0 ? zehntel((gewinn / 100 / g.umsatz) * 100) : null });
+      if (!nurGuv) return x;
+      // Jahr nur aus der GuV-Zeile: Einnahmen (Umsatzerlöse plus sonstige Erträge) und Kosten laut Zeile; fehlt dort ein
+      // Feld, ist der Wert unbekannt und nicht 0. Kosten zusammen = Einnahmen − Gewinn (mit Lagerveränderung).
+      const ein = istZahl(g.umsatz) ? runde(g.umsatz + (istZahl(g.ertraege) ? g.ertraege : 0)) : null;
+      delete x.abgleich;
+      // Der Anteil bezieht sich hier auf alle Einnahmen, wie die Karte ihn nennt („der Einnahmen“, Codex v51)
+      return Object.assign(x, { umsatz: ein, einnahmen: ein, ware: istZahl(g.material) ? runde(g.material) : null,
+        sonstige: istZahl(g.aufwand) ? runde(g.aufwand + (istZahl(g.zinsen) ? g.zinsen : 0)) : null,
+        kosten: ein === null || gewinn === null ? null : runde(ein - gewinn / 100),
+        anteil: gewinn !== null && ein !== null && ein > 0 ? zehntel((gewinn / 100 / ein) * 100) : null });
     })();
     // Der Lagerabgleich für die Anzeige, auf den Cent: die Lagerabnahme genau wie in der Summe, daraus der Wareneinsatz
     // (Lagerabnahme + Abfüllungen) und seine Aufteilung, so dass die Zeilen im Blatt genau aufgehen
@@ -2645,7 +2665,9 @@
       fehlerEinnahmen: einnahmenDa && istZahl(extra.einnahmen.fehler) && extra.einnahmen.fehler > 0 ? extra.einnahmen.fehler : 0,
       guv: g ? { stand: datumGueltig(g.stand) ? g.stand : null, umsatz: g.umsatz, ertraege: g.ertraege, material: g.material, aufwand: g.aufwand, zinsen: g.zinsen,
         ergebnis: euro(guvCent) } : null,
-      abgleichGuv: g ? { euro: euro(jahrCent.abgleich), monat: abgleichMonat } : null } : {});
+      abgleichGuv: g ? { euro: euro(jahrCent.abgleich), monat: abgleichMonat } : null } : {},
+    // Jahr nur aus der GuV-Zeile: keine Monate, kein Abgleich; Fehler in den Beleg-Tabs betreffen dieses Jahr nicht
+    nurGuv ? { nurGuv: true, monate: [], abgleichGuv: null, ohneEinnahmen: false, fehler: 0, fehlerEinnahmen: 0, offen: 0, neuestes: null } : {});
   }
 
   /** Wie viele Lieferanten das Blatt „Gewinn und Kosten“ einzeln zeigt; der Rest steht als „Weitere“ zusammen. */

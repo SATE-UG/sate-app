@@ -1833,6 +1833,49 @@ test('v42 Gewinn laut Lexware-GuV: Ergebnis − Lagerabnahme, Monate aus Belegen
   assert.strictEqual(H.gewinnRechnen(d.zeilen, d.marge, d.kosten, d.abf, heute, 2026, Object.assign({}, extra, { guv: [Object.assign({}, guv[0], { jahr: 2025 })] })).guv, null);
 });
 
+test('v51 abgeschlossene Jahre vor den Belegen: Jahresgewinn aus der GuV-Zeile minus Lagerabnahme, ohne Monate', () => {
+  const heute = '2026-11-15';
+  const d = abgleichDaten(heute);
+  const guv = [{ jahr: 2024, stand: '2025-05-10', umsatz: 800, ertraege: null, material: 900, aufwand: 200, zinsen: 5, ergebnis: -305 },
+    { jahr: 2025, stand: '2026-04-19', umsatz: 2000, ertraege: 10, material: 2500, aufwand: 400, zinsen: 0, ergebnis: -890 },
+    { jahr: 2026, stand: '2026-11-10', umsatz: 2900, ertraege: 50, material: 950, aufwand: 520, zinsen: 30, ergebnis: 1450 },
+    { jahr: 2022, stand: null, umsatz: 1, ertraege: 0, material: 0, aufwand: 0, zinsen: 0, ergebnis: null }];
+  const extra = { einnahmen: { zeilen: [['2025-06', 700], ['2026-02', 1400], ['2026-09', 1450], ['2026-10', -50]], belege: 4, fehler: 2 }, guv: guv,
+    jahresende: [{ jahr: 2023, euro: 0, flaschen: null, inventur: null }, { jahr: 2024, euro: 300, flaschen: null, inventur: null },
+      { jahr: 2025, euro: 1300, flaschen: null, inventur: null }], flaschen: 740, geschaetzt: false, inventurAm: '2026-11-13' };
+  const rechne = (jahr, e) => H.gewinnRechnen(d.zeilen, d.marge, d.kosten, d.abf, heute, jahr, e || extra);
+  // Das laufende Jahr bleibt, wie es war; die früheren Jahre stehen zur Wahl, gewählt werden sie nur ausdrücklich
+  const g26 = rechne(2026);
+  assert.deepStrictEqual([g26.jahre, g26.jahr, g26.nurGuv, g26.summe.gewinn, g26.monate.length], [[2026, 2025, 2024], 2026, undefined, 742, 11]);
+  assert.strictEqual(rechne(null).jahr, 2026);
+  assert.strictEqual(rechne(2023).jahr, 2026, 'ohne Zeile kein Jahr');
+  assert.strictEqual(rechne(2022).jahr, 2026, 'Zeile ohne Ergebnis zählt nicht');
+  // 2025: −890 € Ergebnis ohne Lager, Lager nimmt von 300 € auf 1.300 € zu → Gewinn 110 €; Einnahmen 2.010 €, Kosten zusammen 1.900 €
+  const g25 = rechne(2025);
+  assert.deepStrictEqual([g25.jahr, g25.nurGuv, g25.monate, g25.abgleichGuv, g25.offenAb, g25.bis], [2025, true, [], null, null, '2025-12']);
+  assert.deepStrictEqual([g25.summe.gewinn, g25.summe.einnahmen, g25.summe.umsatz, g25.summe.ware, g25.summe.sonstige, g25.summe.lager, g25.summe.kosten, g25.summe.anteil],
+    [110, 2010, 2010, 2500, 400, -1000, 1900, 5.5]);
+  assert.strictEqual('abgleich' in g25.summe, false);
+  assert.deepStrictEqual([g25.lager.anfang.euro, g25.lager.anfang.quelle, g25.lager.ende.euro, g25.lager.ende.stichtag, g25.lager.abnahme.euro], [300, 'jahresabschluss', 1300, '2025-12-31', -1000]);
+  assert.deepStrictEqual([g25.fehler, g25.fehlerEinnahmen, g25.ohneEinnahmen, g25.kategorien], [0, 0, false, []], 'Fehler in den Beleg-Tabs betreffen das Jahr nicht');
+  assert.strictEqual(g25.guv.ergebnis, -890);
+  // 2024: fehlende sonstige Erträge zählen als 0, Zinsen zu den sonstigen Kosten; Lager von 0 € auf 300 € → −305 + 300 = −5 €
+  const g24 = rechne(2024);
+  assert.deepStrictEqual([g24.jahr, g24.summe.gewinn, g24.summe.einnahmen, g24.summe.sonstige, g24.summe.kosten, g24.summe.lager, g24.summe.anteil], [2024, -5, 800, 205, 805, -300, -0.6]);
+  // Ohne Bestand zum Jahresende: nur das Ergebnis der Zeile, mit Hinweis; fehlt ein Feld der Zeile, ist der Wert unbekannt
+  const ohneLager = rechne(2025, Object.assign({}, extra, { jahresende: [{ jahr: 2025, euro: 1300 }] }));
+  assert.deepStrictEqual([ohneLager.summe.gewinn, ohneLager.lager, ohneLager.lagerFehlt], [-890, null, { grund: 'anfang', stichtag: '2024-12-31' }]);
+  const ohneFeld = rechne(2025, Object.assign({}, extra, { guv: [Object.assign({}, guv[1], { umsatz: null, aufwand: null })] }));
+  assert.deepStrictEqual([ohneFeld.summe.gewinn, ohneFeld.summe.einnahmen, ohneFeld.summe.sonstige, ohneFeld.summe.kosten, ohneFeld.summe.anteil], [110, null, null, null, null]);
+  // Der Anteil bezieht sich auf alle Einnahmen (Umsatzerlöse plus sonstige Erträge), Beträge auf den Cent
+  const mitErtrag = rechne(2025, Object.assign({}, extra, { guv: [Object.assign({}, guv[1], { umsatz: 100, ertraege: 100, material: 150.004, aufwand: 0, ergebnis: 50 })], jahresende: [] }));
+  assert.deepStrictEqual([mitErtrag.summe.gewinn, mitErtrag.summe.einnahmen, mitErtrag.summe.anteil, mitErtrag.summe.ware], [50, 200, 25, 150]);
+  // Ein unsinniges Jahr (nur bei kaputter Antwort möglich) wird nicht wählbar
+  assert.deepStrictEqual(rechne(999, Object.assign({}, extra, { guv: [Object.assign({}, guv[1], { jahr: 999 })] })).jahre, [2026]);
+  // Ohne `extra` (alte Rechnung aus den Verkäufen der App) gibt es keine früheren Jahre
+  assert.deepStrictEqual(H.gewinnRechnen(d.zeilen, d.marge, d.kosten, d.abf, heute, 2025).jahre, [2026]);
+});
+
 test('v42 Codex: ein Stichtag für Einnahmen, Kosten und Lager; Schwund der Januar-Inventur nicht doppelt; leerer Bestand ist 0 €', () => {
   const heute = '2026-11-15';
   const d = abgleichDaten(heute);

@@ -443,7 +443,7 @@ test('PWA: App im Ganzen geordnet (v36) – Wahl oben in den Verkäufen, je Them
   const dash = css.slice(css.indexOf('/* Dashboard (Blatt, seit v30)'), css.indexOf('/* Trends (Verkäufe, Kunden, Start)'));
   // Zahlen (bis v42 „Verkäufe“): oben die Wahl (Kennzahl, seit v43 mit Gewinn als vierter; Zeitraum; Kanal) …
   assert.match(ansichten, /umschalter\('Kennzahl', \[\['flaschen', 'Flaschen'\], \['umsatz', 'Umsatz'\]\]\.concat\(x\.mitKosten \? \[\['rohertrag', 'Rohertrag'\], \['gewinn', 'Gewinn'\]\] : \[\]\), v\.g, \(w\) => waehlen\(\{ diagramm: w \}\)\)/);
-  assert.match(ansichten, /const jahrReihe = wahlChips\('Zeitraum', 'jahr', x\.jahre\.map\(\(j\) => \[j, String\(j\)\]\)\.concat\(gewinn \? \[\] : \[\[null, 'Alle Jahre'\]\]\), x\.jahr, \(w\) => waehlen\(\{ verkaufJahr: w \}\)\);/);
+  assert.match(ansichten, /const jahrReihe = wahlChips\('Zeitraum', 'jahr', \(gewinn && v\.gewinnJahre \? v\.gewinnJahre : x\.jahre\)\.map\(\(j\) => \[j, String\(j\)\]\)\.concat\(gewinn \? \[\] : \[\[null, 'Alle Jahre'\]\]\), x\.jahr, \(w\) => waehlen\(\{ verkaufJahr: w \}\)\);/);
   // Seit v49 keine eigene Chip-Reihe für die Kanäle: Kanal wählt man an seiner Zeile, der gewählte steht als Chip zum Abwählen bei den Jahren
   assert.doesNotMatch(ansichten, /wahlChips\('Kanal'/);
   assert.match(ansichten, /if \(!gewinn && x\.kanal\) \{\s*jahrReihe\.append\(h\('button', \{ type: 'button', class: 'chip chip-weg', 'aria-pressed': 'true', 'data-fokus': 'kanal:weg', 'aria-label': 'Kanal ' \+ x\.kanal \+ ' abwählen',/);
@@ -537,7 +537,7 @@ test('PWA: Neuaufbau v43 – Plus bleibt in der Mitte, Gewinn und Kosten als vie
   assert.match(gt, /return \[\s*gewinnKarte,\s*gb && gwDa \? \[h\('h2', \{\}, h\('strong', \{ text: 'Pro' \}\), ' Monat'\), bildKarte\([^\n]*, gb\.monate\(\)\)\] : null,\s*gb && gw\.kategorien\.some\(\(y\) => y\.netto > 0\) \? \[h\('h2', \{\}, h\('strong', \{ text: 'Wohin' \}\), ' das Geld geht'\),\s*bildKarte\([^\n]*, gb\.ring\(\)\)\] : null,\s*breakEvenKarte\(\),\s*offenKarte\(\),\s*zahlenZeile\('gewinn', 'Alle Zahlen', jahr\),\s*\];/);
   // Dieselbe Rechnung und dieselben Bilder wie im Blatt „Gewinn und Kosten“ (gewinnBilder), nichts wird doppelt gerechnet
   assert.match(gt, /const gw = gewinnFuer\(jahr\);/);
-  assert.match(gt, /const kostenDa = !!gw && !gw\.hinweis && gw\.jahr === jahr;\s*const gwDa = kostenDa && !\(gw\.ohneEinnahmen && !gw\.guv\);\s*const gb = kostenDa \? gewinnBilder\(gw\) : null;/,
+  assert.match(gt, /const kostenDa = !!gw && !gw\.hinweis && gw\.jahr === jahr;\s*const gwDa = kostenDa && !\(gw\.ohneEinnahmen && !gw\.guv\);\s*\/\/ [^\n]*\n\s*const gb = kostenDa && !gw\.nurGuv \? gewinnBilder\(gw\) : null;/,
     'fehlen nur die Einnahmen, bleiben Kostenring und Break-even (Codex v43)');
   assert.match(gt, /kostenDa \? 'Einnahmen netto aus Lexware fehlen noch \(Tab „Lexware-Rechnungen“, Spalte „netto \(€\)“\)\. Deshalb gibt es noch keinen Gewinn\.'/);
   // Kosten zusammen = Einnahmen − Gewinn (dieselbe Rechnung wie die große Zahl, auch bei einer Lagerzunahme); ein
@@ -546,7 +546,7 @@ test('PWA: Neuaufbau v43 – Plus bleibt in der Mitte, Gewinn und Kosten als vie
   assert.match(gt, /geldBalken\(einnahmen, kosten, teile\)\);/);
   assert.match(ansichten, /\(t\[1\] \/ plus\) \* \(lang \/ hoch\) \* 100\)\) : null\),/);
   assert.match(ansichten, /function gewinnBilder\(gw\) \{[\s\S]{0,200}const kd = H\.kostenRechnen\(gw, a\.zeilen, u\.kosten, a\.heute\);/);
-  assert.match(ansichten, /const gb = gewinnBilder\(gw\);\s*const kd = gb\.kd;/, 'das Blatt nutzt denselben Baustein');
+  assert.match(ansichten, /const gb = gw\.nurGuv \? null : gewinnBilder\(gw\);\s*const kd = gb \? gb\.kd : null;/, 'das Blatt nutzt denselben Baustein');
   assert.doesNotMatch(gt, /H\.gewinnRechnen|H\.kostenRechnen|dashboardSeiten|Z\.zahlenJahr/);
   // Der Prozentwert steht nur bei einem Gewinn da (bei einem Verlust wäre „−140 % der Einnahmen“ Unsinn)
   assert.match(gt, /zahlDa\(sg\.anteil\) && sg\.gewinn > 0 \? h\('span', \{ class: 'aw-marge', text: marge\(sg\.anteil\) \+ ' der Einnahmen' \}\) : null,/);
@@ -807,7 +807,23 @@ test('PWA: Marks Rückmeldungen zu v49 (v50) – Jahresinventur führt zu Eintra
   assert.match(lies('docs/index.html'), /<div class="ziehen-platz"><\/div>/);
   assert.match(lies('docs/gesten.js'), /Math\.max\(Math\.min\(weg, ZIEH_HALTEN_PX\) \/ 2 - 18, -18\) \+ 'px, 0\)';/);
   assert.match(css, /\.ziehen\.laedt-ring::after \{[^}]*border: 2px solid transparent;\s*border-top-color: var\(--text\);\s*border-right-color: var\(--text\);/);
-  assert.match(lies('docs/sw.js'), /const VERSION = 'v50';/);
+});
+
+test('PWA: Gewinn für abgeschlossene Jahre aus dem Jahresabschluss (v51) – Karte ohne Monate, Blatt nur Treppe, Lager und Jahre, Jahres-Chips', () => {
+  const ansichten = lies('docs/ansichten.js');
+  // Zahlen, Wahl „Gewinn“: Karte mit „laut Jahresabschluss“ und ohne „vorläufig“; Monate, Ring und Break-even entfallen (kein gewinnBilder)
+  assert.match(ansichten, /const gb = kostenDa && !gw\.nurGuv \? gewinnBilder\(gw\) : null;/);
+  assert.match(ansichten, /\(gw\.nurGuv \? 'laut Jahresabschluss' : gw\.guv \? 'laut Lexware-GuV vom ' \+ H\.datumFormat\(gw\.guv\.stand\) : 'aus den Belegen in Lexware'\)/);
+  assert.match(ansichten, /h\('span', \{ text: titel \}\), gw\.nurGuv \? null : h\('span', \{ class: 'badge', text: 'vorläufig' \}\)\),/);
+  // Jahres-Chips unter „Gewinn“: auch Jahre, zu denen die App keine Verkäufe kennt (z. B. 2024)
+  assert.match(ansichten, /const gewinnJahre = Array\.from\(new Set\(x\.jahre\.concat\(gwJahre\)\)\)\.sort\(\(p, q\) => q - p\);/);
+  assert.match(ansichten, /if \(gewinn && x\.mitKosten && x\.jahr === null && typeof jahr0 === 'number' && gwJahre\.indexOf\(jahr0\) >= 0\) x = Object\.assign\(\{\}, x, \{ jahr: jahr0 \}\);/);
+  // Blatt: ohne Bilder und Kosten im Detail; Lager nur mit den drei Zeilen; Hinweis statt „Stand: Lexware-GuV“
+  assert.match(ansichten, /const gb = gw\.nurGuv \? null : gewinnBilder\(gw\);\s*const kd = gb \? gb\.kd : null;/);
+  assert.match(ansichten, /\]\.concat\(gw\.nurGuv \? \[\] : \[\s*en\.geschaetzt \?/);
+  assert.match(ansichten, /lagerBlock\(\),\s*gw\.nurGuv \? null : \[\s*\/\/ [^\n]*\n\s*dashTitel\('Monate ' \+ gj,/);
+  assert.match(ansichten, /'Zahlen aus dem Jahresabschluss ' \+ gj \+ '\. Monate und Kategorien gibt es für dieses Jahr nicht\.'/);
+  assert.match(lies('docs/sw.js'), /const VERSION = 'v51';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {
@@ -978,7 +994,7 @@ test('PWA: Gewinn laut Lexware (v42) – Einnahmen und Bestand aus der Schnittst
 test('PWA: Gewinn mit Lexware-GuV (v42) – Treppe aus der GuV, Abgleich in den Monaten, Hinweis ohne Einnahmen', () => {
   const ansichten = lies('docs/ansichten.js');
   const treppe = ansichten.slice(ansichten.indexOf('const gewinnTreppe = () => {'), ansichten.indexOf('teile.push(', ansichten.indexOf('const gewinnTreppe = () => {')));
-  ["'Umsatzerlöse'", "'Sonstige Erträge'", "'Materialaufwand'", "'Sonstige Aufwendungen'", "'Zinsen'", "nameMit('Ergebnis', 'laut Lexware')", 'lagerZeile()', 'gewinnName']
+  ["'Umsatzerlöse'", "'Sonstige Erträge'", "'Materialaufwand'", "'Sonstige Aufwendungen'", "'Zinsen'", "nameMit('Ergebnis', gw.nurGuv ? 'ohne Lager' : 'laut Lexware')", 'lagerZeile()', 'gewinnName']
     .forEach((x) => assert.ok(treppe.indexOf(x) >= 0, x));
   assert.match(ansichten, /const gewinnName = nameMit\('Gewinn', gw\.fehler \|\| gw\.fehlerEinnahmen \? 'unvollständig' : 'steuerlich'\);/);
   assert.match(ansichten, /\['Abgleich zur GuV', /);
