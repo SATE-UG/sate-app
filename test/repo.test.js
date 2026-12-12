@@ -499,13 +499,14 @@ test('PWA: App im Ganzen geordnet (v36) – Wahl oben in den Verkäufen, je Them
   });
   assert.doesNotMatch(kern + app + ansichten, /dashSeite|dashKennzahl|dashJahr|dashKanal|dashNach|dashAlle/);
   // Blätter mit vielen Zahlen sind auf breiten Bildschirmen breit (zwei Spalten als Raster, verteilt in hilfen.js);
-  // keine feste Höhe mehr, keine CSS-Spalten (zerrissen in Safari die Tabellen), kein :has (ältere iPhones)
+  // keine CSS-Spalten (zerrissen in Safari die Tabellen), kein :has (ältere iPhones); seit v53 wieder mit fester Höhe
+  // (Mark: seit die Abschnitte zuklappen, sprang die Höhe beim Themenwechsel)
   assert.match(kern, /S\.blattZeigen = function \(titel, inhalt, zurueck, gross\) \{[\s\S]{0,500}b\.classList\.toggle\('gross', gross === true\);/);
   assert.strictEqual((ansichten.match(/S\.blattZeigen\(/g) || []).length, 4, 'Zahlen, Kunde, Lager, offene Rechnungen (v41)');
   assert.strictEqual((ansichten.match(/S\.blattZeigen\([^;]*, true\);/g) || []).length, 1, 'nur die Zahlen-Blätter sind groß');
   assert.match(ansichten, /H\.spaltenTeilen\(bloecke\.map\(/);
   assert.match(dash, /@media \(min-width: 900px\) \{\s*\.blatt\.gross \{ max-width: 1040px; \}\s*\.dash-spalten \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-  assert.doesNotMatch(css, /\.blatt\.gross \{ height|column-count|column-span/);
+  assert.doesNotMatch(css, /column-count|column-span/);
   assert.doesNotMatch(dash, /:has\(|touch-action/);
 });
 
@@ -847,7 +848,10 @@ test('PWA: Kosten als eigenes Thema, Abschnitte zum Aufklappen, Gewinn mit Vorja
   assert.match(ansichten, /\[\], \['Alles netto\.'\]\);/);
   assert.match(lies('docs/hilfen.js'), /const KOSTEN_START_JAHR = 2024;/);
   assert.match(ansichten, /vor !== null && zahlDa\(sg\.gewinn\) \? h\('span', \{ class: 'aw-marge', text: \(jahr - 1\) \+ ': ' \+ H\.euroFormat\(vor\) \}\)/);
-  assert.match(lies('docs/sw.js'), /const VERSION = 'v52';/);
+  // Seit v53: Das Blatt „Alle Zahlen“ hat immer die volle Höhe, damit es beim Themenwechsel nicht springt (Mark)
+  assert.match(css, /\n\.blatt\.gross \{ height: calc\(100% - 44px - env\(safe-area-inset-top\)\); \}/);
+  assert.match(lies('docs/kern.js'), /b\.classList\.toggle\('gross', gross === true\);/);
+  assert.match(lies('docs/sw.js'), /const VERSION = 'v53';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {

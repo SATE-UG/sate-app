@@ -1349,6 +1349,10 @@ html.luecke-unten { --unten: 10px; }
   --unter: #0C0C0C; /* ungefähr der Ton des Glases: Rand um Punkte im Diagramm */
 }
 .blatt[open] { display: flex; flex-direction: column; }
+/* Blatt „Alle Zahlen“ (`gross`): immer die volle Höhe, egal wie viel das gewählte Thema zeigt (seit v53, Mark: die Höhe
+   sprang beim Wechsel zwischen den Themen). Andere Blätter bleiben so hoch wie ihr Inhalt. */
+.blatt.gross { height: calc(100% - 44px - env(safe-area-inset-top)); }
+.blatt.gross .blatt-inhalt { flex: 1 1 auto; } /* füllt das Blatt, auch wenn das Thema kurz ist (das Blatt hat hier eine feste Höhe) */
 .blatt::backdrop { background: rgba(0, 0, 0, 0.45); opacity: var(--dunkel, 1); animation: blenden 0.3s ease-out; }
 .blatt.geht::backdrop { animation: ausblenden 0.24s ease-in forwards; }
 /* Kopf: hier zieht der Finger immer das Blatt (nie den Inhalt), oben der Griff */
