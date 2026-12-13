@@ -1908,11 +1908,11 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
 
 /* ============================================================================================================
    Breite Bildschirme (seit v54, Mark 2026-12-13: Web-Ansicht am PC, die Seitenleiste „wie in einer Web-Anwendung“).
-   Ab 1000 px: links eine feste Seitenleiste über die ganze Höhe (Logo, die fünf Bereiche als Zeilen, unten
-   „Präsentation starten“), der Inhalt nutzt eine breite Spalte daneben, Start, Zahlen und Kunden in zwei Spalten
+   Ab 1000 px: links eine feste Seitenleiste über die ganze Höhe (Logo, vier Bereiche als Zeilen, unten links
+   „Eintragen“; „Präsentation starten“ oben rechts im Kopf), der Inhalt nutzt eine breite Spalte daneben, Start, Zahlen und Kunden in zwei Spalten
    (breit.js), das Lager als Raster. Am Handy ändert sich nichts.
    ============================================================================================================ */
-.praes-start, .breit-nur { display: none; }
+.praes-start { display: none; }
 @media (min-width: 1000px) {
   :root {
     --seitenleiste: 248px;
@@ -1922,25 +1922,28 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
     --leiste: 0px;
   }
   .seite { max-width: none; }
-  .breit-nur { display: inline-grid; }
+  /* Die Bereiche wechseln hier nur über die Seitenleiste, direkt wie Tabs (kein Gleiten, kein Wischen mit dem Trackpad) */
+  .ansichten { overflow-x: hidden; scroll-snap-type: none; scroll-behavior: auto; }
   /* Das Logo steht in der Seitenleiste, der Kopf trägt hier nur die Knöpfe rechts */
   .kopf .logo { visibility: hidden; }
-  body.mit-leiste .kopf { z-index: 11; } /* über der Seitenleiste: „Präsentation starten“ gehört zum Kopf und steht fest unten in ihr */
 
   /* Seitenleiste: bündig links, volle Höhe, feine Linie zum Inhalt; oben das Logo, darunter die Bereiche als Zeilen */
   .leiste, .leiste.klein {
     left: 0; right: auto; top: 0; bottom: 0;
     width: var(--seitenleiste); height: auto; margin: 0;
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: 76px; grid-auto-rows: 44px; row-gap: 4px; align-content: start;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: 76px 44px 44px 44px 44px minmax(0, 1fr) 48px; row-gap: 4px;
     padding: 12px 14px; border-radius: 0;
     background: rgba(255, 255, 255, 0.025);
     -webkit-backdrop-filter: blur(24px) saturate(120%); backdrop-filter: blur(24px) saturate(120%);
     box-shadow: inset -0.5px 0 0 var(--linie);
     transition: none;
+    overflow-y: auto; scrollbar-width: none; /* sehr niedriges Fenster: „Eintragen“ bleibt durch Scrollen erreichbar (Codex v55) */
   }
   .leiste::before { content: ''; background: url(bilder/logo.png) no-repeat 12px 50% / auto 26px; }
   .leiste::after { display: none; }
-  .leiste-pille { top: calc(92px + (var(--lw, 0) + var(--lp, 0)) * 48px); bottom: auto; left: 14px; width: calc(100% - 28px); height: 44px; border-radius: 12px; }
+  /* Der Daumen markiert nur die vier Bereiche (Start, Zahlen, Kunden, Lager stehen in den Zeilen 2 bis 5: --lw zählt sie
+     0 bis 3); ist „Eintragen“ gewählt (--bw 0), blendet er aus, der Knopf unten zeigt die Wahl selbst */
+  .leiste-pille { top: calc(92px + var(--lw, 0) * 48px); bottom: auto; left: 14px; width: calc(100% - 28px); height: 44px; border-radius: 12px; opacity: var(--bw, 1); }
   .leiste-pille::before { background: rgba(255, 255, 255, 0.1); }
   .leiste:has(button.gedrueckt) .leiste-pille::before { transform: none; }
   .leiste button, .leiste.klein button { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 0 12px; border-radius: 12px;
@@ -1950,17 +1953,19 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
   .leiste button span, .leiste.klein button span, .leiste .reiter-plus span {
     position: static; width: auto; height: auto; max-height: none; clip: auto; overflow: visible; opacity: 1; white-space: nowrap; }
   .leiste .icon, .leiste .reiter-plus .icon { width: 21px; height: 21px; filter: none; }
-  .leiste .reiter-plus, .leiste .reiter-plus[aria-selected="true"] { color: var(--akzent); }
-  /* „Präsentation starten“: unten in der Seitenleiste, abgesetzt durch eine feine Linie */
-  .praes-start { position: fixed; left: 14px; bottom: 16px; z-index: 12; width: calc(var(--seitenleiste) - 28px); min-height: 48px;
-    display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: 12px;
-    background: rgba(255, 255, 255, 0.06); box-shadow: var(--glas-kante); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  /* „Eintragen“ steht nicht zwischen den Bereichen, sondern als eigener Knopf unten links (seit v55, Mark): die eine Aktion in der Akzentfarbe */
+  .leiste .reiter-plus, .leiste.klein .reiter-plus { grid-row: 7; height: 48px; justify-content: center; gap: 10px;
+    background: var(--akzent); color: #000000; font-weight: 600; }
+  .leiste .reiter-plus[aria-selected="true"] { color: #000000; box-shadow: 0 0 0 2px #000000, 0 0 0 4px var(--akzent); }
+  .leiste .reiter-plus:hover { background: var(--akzent); color: #000000; filter: brightness(1.1); }
+  .leiste .reiter-plus .icon { stroke-width: 2.6; }
+  /* „Präsentation starten“: oben rechts im Kopf neben „Teilen“ (seit v55, Mark), als Kapsel im Glas der runden Knöpfe */
+  .praes-start { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px 0 14px; border: 0; border-radius: 20px;
+    background: var(--feld); box-shadow: var(--glas-kante); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
     transition: background-color 0.15s ease; }
-  .praes-start:hover { background: rgba(255, 255, 255, 0.11); }
+  .praes-start:hover { background: var(--feld-aktiv); }
   .praes-start:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
-  .praes-start .icon { width: 21px; height: 21px; color: var(--akzent); }
-  /* Sehr niedriges Fenster: Der Knopf läge über den Bereichen, dann lieber ohne (Codex v54) */
-  @media (max-height: 430px) { .praes-start { display: none; } }
+  .praes-start .icon { width: 20px; height: 20px; color: var(--akzent); }
 
   /* Zwei Spalten (breit.js legt die Abschnitte in zwei Kästen, Reihenfolge wie am Handy: erst links, dann rechts) */
   .breit-raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
@@ -1971,15 +1976,28 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
   .blatt .dash-themen { margin: 0 0 14px; padding: 5px 0 6px; }
 
   /* Lager: links Bestand und Standorte, rechts Verlauf und alles Weitere */
-  #ansicht-lager { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr auto; column-gap: 32px; align-content: start; }
+  /* Seit v55 zwei Kästen in einer Zeile (rechts die Hülle .lager-rechts): Die Zeile ist so hoch wie der längere Kasten,
+     die Fußzeile steht sicher darunter (in v54 lag sie bei vielen Standorten mitten im Inhalt, Mark) */
+  #ansicht-lager { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: auto; column-gap: 32px; align-content: start; }
   #ansicht-lager > .titel, #ansicht-lager > .fuss { grid-column: 1 / -1; }
-  #lager-inhalt { grid-column: 1; grid-row: 2 / 6; }
-  #verlauf-anker { grid-column: 2; grid-row: 2; margin-top: 0; }
-  #verlauf-inhalt { grid-column: 2; grid-row: 3; }
-  #abfuellungen-inhalt { grid-column: 2; grid-row: 4; }
-  #zuordnen-inhalt { grid-column: 2; grid-row: 5; }
+  #lager-inhalt { grid-column: 1; }
+  .lager-rechts { grid-column: 2; min-width: 0; }
+  #verlauf-anker { margin-top: 0; }
   /* Eintragen bleibt eine ruhige, schmale Spalte */
   #ansicht-eintragen > * { max-width: 600px; }
+
+  /* Unterfenster am PC (seit v55, Mark: „desktop-anwendungsfreundlicher“): kein Blatt von unten mit Griff, sondern ein
+     Dialogfenster mitten im Inhaltsbereich (rechts neben der Seitenleiste), rundum abgerundet, so hoch wie sein Inhalt.
+     „Alle Zahlen“ (gross) bleibt breit und gleich hoch, damit es beim Themenwechsel nicht springt. */
+  .blatt { inset: 0 0 0 var(--seitenleiste); margin: auto; width: min(680px, calc(100vw - var(--seitenleiste) - 64px)); max-width: none;
+    height: fit-content; max-height: min(86vh, 940px); border-radius: 28px; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), var(--glas-kante); }
+  .blatt.gross { width: min(1040px, calc(100vw - var(--seitenleiste) - 64px)); height: min(86vh, 940px); }
+  .blatt-kopf { padding-top: 22px; }
+  .blatt-kopf::before { display: none; }
+  .blatt-inhalt { padding-bottom: 28px; }
+  /* Ein kurzes Fenster in der Mitte gleitet kaum: deshalb zusätzlich ein- und ausblenden (Codex v55) */
+  .blatt[open] { animation: blenden 0.22s ease-out; }
+  .blatt[open].geht { animation: ausblenden 0.2s ease-in forwards; }
 }
 
 /* Präsentation (seit v54, praesentation.js): die Zahlen eines Jahres Folie für Folie, im Vollbild. Schwarz mit dem

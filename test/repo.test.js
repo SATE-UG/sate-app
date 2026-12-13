@@ -706,7 +706,7 @@ test('PWA: sichtbares Glas und Bewegung (v46, zurückhaltender seit v47) – Inh
   assert.match(gesten, /tritt\(B\.TRITT_TIPP\);/);
   // Seit v47 kein Neu-laden-Knopf mehr oben rechts (Mark: Runterziehen reicht); Teilen bleibt, Ziehen lädt weiter neu
   assert.doesNotMatch(html + app, /neu-laden/);
-  assert.match(html, /<div class="kopf-knoepfe">\s*<!--[^>]*-->\s*<button id="praes-start" type="button" class="praes-start">[\s\S]*?<span>Präsentation starten<\/span>\s*<\/button>\s*<!--[^>]*-->\s*<button id="aktualisieren-breit" type="button" class="rund breit-nur" aria-label="Zahlen neu laden">[\s\S]*?<\/button>\s*<!--[^>]*-->\s*<button id="teilen" type="button" class="rund" aria-label="Stand teilen" hidden>[\s\S]*?<\/button>\s*<\/div>/);
+  assert.match(html, /<div class="kopf-knoepfe">\s*<!--[^>]*-->\s*<button id="praes-start" type="button" class="praes-start">[\s\S]*?<span>Präsentation starten<\/span>\s*<\/button>\s*<!--[^>]*-->\s*<button id="teilen" type="button" class="rund" aria-label="Stand teilen" hidden>[\s\S]*?<\/button>\s*<\/div>/);
   assert.match(gesten, /if \(H\.gummiband\(x\.dy\) >= ZIEH_SCHWELLE_PX && x\.sek\.scrollTop <= 0 && !ziehLaedt\) laden\(\);/);
   assert.strictEqual((lies('docs/eintragen.js').match(/Bitte die Seite nach unten ziehen, um neu zu laden\./g) || []).length, 2, 'beide Hinweise ohne den Knopf');
   assert.doesNotMatch(lies('docs/eintragen.js') + lies('docs/ansichten.js') + lies('docs/kern.js') + lies('docs/aufgaben.js'), /oben rechts/, 'kein Hinweis mehr auf einen Knopf oben rechts');
@@ -861,15 +861,18 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   // Am Handy ändert sich nichts: Alles Neue fürs Layout steht in einer Regel ab 1000 px, der Knopf ist sonst unsichtbar
   const regel = css.slice(css.indexOf('@media (min-width: 1000px) {'), css.indexOf('/* Präsentation (seit v54'));
   assert.ok(regel.length > 1500);
-  assert.match(css, /\n\.praes-start, \.breit-nur \{ display: none; \}\n@media \(min-width: 1000px\) \{/);
+  assert.match(css, /\n\.praes-start \{ display: none; \}\n@media \(min-width: 1000px\) \{/);
   assert.match(regel, /--rand-l: calc\(var\(--seitenleiste\) \+ var\(--rand-r\)\);\s*--leiste: 0px;/);
-  assert.match(regel, /\.leiste-pille \{ top: calc\(92px \+ \(var\(--lw, 0\) \+ var\(--lp, 0\)\) \* 48px\);/, 'der Daumen wandert senkrecht mit');
+  assert.match(regel, /\.leiste-pille \{ top: calc\(92px \+ var\(--lw, 0\) \* 48px\);[^}]*opacity: var\(--bw, 1\); \}/, 'der Daumen markiert die vier Bereiche');
+  // Seit v55 steht „Eintragen“ als eigener Knopf unten links, oben nur Start, Zahlen, Kunden, Lager (Mark)
+  assert.match(regel, /\.leiste \.reiter-plus, \.leiste\.klein \.reiter-plus \{ grid-row: 7; height: 48px;/);
   // Seitenleiste wie in einer Web-Anwendung: bündig links über die ganze Höhe, Logo oben, „Präsentation starten“ unten
   assert.match(regel, /\.leiste, \.leiste\.klein \{\s*left: 0; right: auto; top: 0; bottom: 0;/);
   assert.match(regel, /\.leiste::before \{ content: ''; background: url\(bilder\/logo\.png\)/);
-  assert.match(regel, /\.praes-start \{ position: fixed; left: 14px; bottom: 16px;/);
-  // Am PC gibt es kein Runterziehen: eigener Knopf zum Neuladen; Pfeil hoch und runter wechseln den Reiter; kein Auto-Update mitten in der Präsentation
-  assert.match(breit, /const neu = S\.el\('aktualisieren-breit'\);\s*if \(neu\) neu\.addEventListener\('click', \(\) => \{ if \(typeof S\.aktualisieren === 'function'\) S\.aktualisieren\(\); \}\);/);
+  // Seit v55 (Mark): „Präsentation starten“ oben rechts im Kopf, kein Knopf zum Neuladen (im Browser lädt man die Seite neu)
+  assert.match(regel, /\.praes-start \{ display: inline-flex; align-items: center; gap: 10px; min-height: 40px;/);
+  assert.doesNotMatch(html + breit, /aktualisieren-breit/);
+  // Pfeil hoch und runter wechseln den Reiter; kein Auto-Update mitten in der Präsentation
   assert.match(lies('docs/app.js'), /const senkrecht = typeof S\.istBreit === 'function' && S\.istBreit\(\);\s*const vor = ev\.key === 'ArrowRight' \|\| \(senkrecht && ev\.key === 'ArrowDown'\);/, 'am Handy bleiben Pfeil hoch und runter frei');
   assert.match(praes, /f\.inert = i !== stelle;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationBeenden === 'function'\) S\.praesentationBeenden\(\);/);
@@ -880,7 +883,16 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /function verlaufFolie\(d\) \{/);
   assert.match(lies('docs/ansichten.js'), /const jv = H\.jahresVergleich\(kan\.werte, a\.heute, jahr\);/, 'Monate aus denselben Werten wie die Jahressumme (Codex v54)');
   assert.match(regel, /\.breit-raster \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
-  assert.match(regel, /#lager-inhalt \{ grid-column: 1; grid-row: 2 \/ 6; \}/);
+  // Lager (seit v55): zwei Kästen in einer Zeile, die Fußzeile sicher darunter
+  assert.match(regel, /#lager-inhalt \{ grid-column: 1; \}\s*\.lager-rechts \{ grid-column: 2; min-width: 0; \}/);
+  assert.doesNotMatch(regel, /grid-template-rows: auto auto auto auto 1fr auto/);
+  assert.match(html, /<div class="lager-rechts">\s*<h2 id="verlauf-anker">/);
+  // Bereiche wechseln am PC direkt wie Tabs (seit v55, Mark), am Handy gleitet es weiter
+  assert.match(lies('docs/app.js'), /const sofort = !!\(wie && wie\.sofort\) \|\| ruhig\(\) \|\| \(typeof S\.istBreit === 'function' && S\.istBreit\(\)\);/);
+  assert.match(regel, /\.ansichten \{ overflow-x: hidden; scroll-snap-type: none; scroll-behavior: auto; \}/);
+  // Unterfenster am PC (seit v55): mittig im Inhaltsbereich als Dialog, ohne Griff; am Handy weiter das Blatt von unten
+  assert.match(regel, /\.blatt \{ inset: 0 0 0 var\(--seitenleiste\); margin: auto; width: min\(680px,/);
+  assert.match(regel, /\.blatt-kopf::before \{ display: none; \}/);
   // breit.js: ordnet nur im breiten Fenster, Reihenfolge bleibt (erst links, dann rechts), zeichnet beim Wechsel neu
   assert.match(html, /<script src="ansichten\.js"><\/script>\s*<script src="breit\.js"><\/script>\s*<script src="eintragen\.js"><\/script>/);
   assert.match(breit, /const BREIT = '\(min-width: 1000px\)';/);
@@ -895,7 +907,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(lies('docs/ansichten.js'), /S\.jahresZahlen = function \(jahr\) \{/);
   const sw = lies('docs/sw.js');
   assert.match(sw, /'ansichten\.js',\s*'breit\.js',\s*'praesentation\.js',/);
-  assert.match(sw, /const VERSION = 'v54';/);
+  assert.match(sw, /const VERSION = 'v55';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {

@@ -79,10 +79,6 @@
     };
   });
 
-  // Am PC gibt es kein Runterziehen: Neu laden über den Knopf im Kopf (nur im breiten Fenster sichtbar, style.css)
-  const neu = S.el('aktualisieren-breit');
-  if (neu) neu.addEventListener('click', () => { if (typeof S.aktualisieren === 'function') S.aktualisieren(); });
-
   // Fenster wird breit oder schmal: neu zeichnen (schmal steht dann wieder alles flach untereinander wie am Handy)
   if (mq) {
     const richtung = () => { const l = S.el('leiste'); if (l) l.setAttribute('aria-orientation', mq.matches ? 'vertical' : 'horizontal'); };

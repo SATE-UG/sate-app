@@ -248,7 +248,8 @@
    */
   function ansichtZeigen(name, wie) {
     const a = ANSICHTEN.indexOf(name) >= 0 ? name : 'uebersicht';
-    const sofort = !!(wie && wie.sofort) || ruhig();
+    // Im breiten Fenster (seit v55, Mark): direkt von Seite zu Seite wie Tabs im Browser, ohne das Gleiten der Handy-App
+    const sofort = !!(wie && wie.sofort) || ruhig() || (typeof S.istBreit === 'function' && S.istBreit());
     const links = ANSICHTEN.indexOf(a) * leiste.clientWidth;
     ansichtUebernehmen(a, false);
     if (sofort || Math.abs(leiste.scrollLeft - links) < 1) {
@@ -572,9 +573,11 @@
     const vor = ev.key === 'ArrowRight' || (senkrecht && ev.key === 'ArrowDown');
     if (!vor && ev.key !== 'ArrowLeft' && !(senkrecht && ev.key === 'ArrowUp')) return;
     ev.preventDefault();
-    const i = (ANSICHTEN.indexOf(Z.ansicht) + (vor ? 1 : ANSICHTEN.length - 1)) % ANSICHTEN.length;
-    ansichtZeigen(ANSICHTEN[i]);
-    el('reiter-' + ANSICHTEN[i]).focus();
+    // Am PC in der Reihenfolge, die man sieht: die vier Bereiche, „Eintragen“ steht unten (Codex v55)
+    const folge = senkrecht ? ANSICHTEN.filter((n) => n !== 'eintragen').concat(['eintragen']) : ANSICHTEN;
+    const ziel = folge[(folge.indexOf(Z.ansicht) + (vor ? 1 : folge.length - 1)) % folge.length];
+    ansichtZeigen(ziel);
+    el('reiter-' + ziel).focus();
   });
 
   // Stand-Zeit läuft mit, beim Zurückkehren in die App sofort auffrischen
