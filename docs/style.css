@@ -2034,6 +2034,38 @@ body.praes-laeuft { overflow: hidden; }
 .praes-minus { color: var(--rot); }
 .praes-jahre { display: flex; gap: 10px; margin-top: 5vh; }
 .praes-fussnote { margin: 1vh 0 0; font-size: clamp(13px, 1.3vw, 20px); color: var(--leise); text-align: right; }
+/* Zum Mitraten (seit v56, Mark): Auf Folien mit der Klasse `verdeckt` liegt Rauch über der großen Zahl, darunter
+   wechseln unscharf Ziffern; alles mit `geheim` (Vergleich, Balken und Betrag dieses Jahres) fehlt noch. Beim Auflösen
+   (Klasse `offen`) verzieht sich der Rauch, die Zahl wächst aus der Unschärfe heraus und zählt hoch. */
+.praes-zahl { position: relative; width: fit-content; max-width: 100%; }
+.praes-rauch { position: absolute; inset: -22% -9%; pointer-events: none; opacity: 0; visibility: hidden; transform: scale(1.9);
+  transition: opacity 1.1s ease, transform 1.5s var(--sanft), visibility 0s linear 1.5s; }
+.praes-rauch i { position: absolute; border-radius: 50%; filter: blur(22px);
+  background: radial-gradient(closest-side, rgba(236, 235, 230, 0.62), rgba(236, 235, 230, 0.24) 55%, rgba(236, 235, 230, 0) 74%);
+  animation: praes-rauch 6.5s ease-in-out infinite alternate; }
+.praes-rauch i:nth-child(1) { left: -6%; top: 6%; width: 48%; height: 92%; }
+.praes-rauch i:nth-child(2) { left: 22%; top: -12%; width: 52%; height: 112%; animation-delay: -2.1s; animation-duration: 8s; }
+.praes-rauch i:nth-child(3) { left: 52%; top: 8%; width: 52%; height: 94%; animation-delay: -4.2s; }
+.praes-rauch i:nth-child(4) { left: 10%; top: 34%; width: 78%; height: 74%; animation-delay: -1.2s; animation-duration: 9s; }
+@keyframes praes-rauch { from { transform: translate3d(-5%, 4%, 0) scale(1); } to { transform: translate3d(6%, -5%, 0) scale(1.18); } }
+.praes-folie.verdeckt .praes-rauch { opacity: 1; visibility: visible; transform: none; transition: opacity 0.5s ease; }
+.praes-zaehl, .praes-einheit { transition: filter 0.9s ease, opacity 0.7s ease; }
+.praes-folie.verdeckt .praes-zaehl, .praes-folie.verdeckt .praes-einheit { filter: blur(0.2em); opacity: 0.3; transition: none; }
+@keyframes praes-auftauchen { 0% { transform: scale(0.72); } 100% { transform: none; } }
+.praes-folie.offen[data-raetsel] .praes-zahl { animation: praes-auftauchen 0.9s var(--feder) both; transform-origin: left center; }
+/* Was die Zahl verriete, kommt erst mit der Auflösung */
+.geheim { transition: opacity 0.6s ease 0.5s; }
+.praes-folie.aktiv.verdeckt .geheim { opacity: 0; transition: none; }
+/* Auch die Balken der Vorjahre und das Bild „Gewinn je Jahr“ warten: Ihre Längen und die Nulllinie hängen an der
+   verhüllten Zahl und verrieten sie sonst (Codex v56). Die Beträge der Vorjahre stehen schon da. */
+.praes-folie.verdeckt .praes-rang .praes-wachs { transform: scaleX(0); transition: none; }
+.praes-folie.verdeckt .praes-gewinnbild, .praes-folie.verdeckt .praes-fussnote { opacity: 0; transition: none; }
+.praes-gewinnbild { transition: opacity 0.6s ease 0.3s; }
+.praes-folie.aktiv.verdeckt .geheim-zeile .praes-menge { opacity: 0; transition: none; }
+.praes-reihe .praes-menge { transition: opacity 0.6s ease 0.6s; }
+.praes-folie.aktiv.verdeckt .praes-rect.geheim { transform: scaleY(0); transition: none; }
+.praes-tipp { display: none; }
+.praes-folie.verdeckt .praes-tipp { display: block; }
 /* Zahl links, Grafik rechts */
 .praes-zwei { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 6vw; align-items: center; }
 .praes-links-teil, .praes-grafik { min-width: 0; }
@@ -2108,4 +2140,7 @@ body.praes-laeuft { overflow: hidden; }
   .praes-folie, .praes-folie > *, .praes-links-teil > *, .praes-grafik > *, .praes-wachs, .praes-rect, .praes-linie, .praes-punkt-ende { transition: none; }
   .praes-folie > *, .praes-links-teil > *, .praes-grafik > *, .praes-wachs, .praes-wachs.hoch, .praes-rect { transform: none; opacity: 1; }
   .praes-linie { stroke-dashoffset: 0; } .praes-linie.davor, .praes-punkt-ende { opacity: 1; }
+  .praes-rauch, .praes-rauch i, .praes-zaehl, .praes-einheit, .geheim, .praes-reihe .praes-menge { transition: none; animation: none; }
+  .praes-folie.offen[data-raetsel] .praes-zahl { animation: none; }
+  .praes-folie.verdeckt .praes-rauch { transition: none; }
 }

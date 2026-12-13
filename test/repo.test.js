@@ -874,7 +874,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.doesNotMatch(html + breit, /aktualisieren-breit/);
   // Pfeil hoch und runter wechseln den Reiter; kein Auto-Update mitten in der Präsentation
   assert.match(lies('docs/app.js'), /const senkrecht = typeof S\.istBreit === 'function' && S\.istBreit\(\);\s*const vor = ev\.key === 'ArrowRight' \|\| \(senkrecht && ev\.key === 'ArrowDown'\);/, 'am Handy bleiben Pfeil hoch und runter frei');
-  assert.match(praes, /f\.inert = i !== stelle;/);
+  assert.match(praes, /f\.inert = !da;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationBeenden === 'function'\) S\.praesentationBeenden\(\);/);
   assert.match(lies('docs/update.js'), /S\.praesentationLaeuft\(\)\) return true;/);
   // Präsentation: Zahlen zählen hoch, Vergleiche mit den Vorjahren (Flaschen, Umsatz, Gewinn je Jahr), Verlauf als Linie
@@ -907,7 +907,22 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(lies('docs/ansichten.js'), /S\.jahresZahlen = function \(jahr\) \{/);
   const sw = lies('docs/sw.js');
   assert.match(sw, /'ansichten\.js',\s*'breit\.js',\s*'praesentation\.js',/);
-  assert.match(sw, /const VERSION = 'v55';/);
+  // Seit v56 zum Mitraten (Mark): Die Folie steht da, nur die Zahl dieses Jahres ist von Rauch verhüllt; der nächste Klick
+  // löst auf, zurück geht es aufgelöst. Keine eigene Frage-Seite.
+  assert.match(praes, /const raetsel = \(f\) => \{ if \(f\) f\.dataset\.raetsel = 'ja'; return f; \};/);
+  assert.match(praes, /h\('span', \{ class: 'praes-rauch', 'aria-hidden': 'true' \}, h\('i', \{\}\), h\('i', \{\}\), h\('i', \{\}\), h\('i', \{\}\)\)\);/);
+  assert.match(praes, /if \(folien\[stelle\]\.classList\.contains\('verdeckt'\)\) gehe\(stelle, false\);\s*else if \(stelle < folien\.length - 1\) gehe\(stelle \+ 1, true\);/);
+  assert.match(praes, /function zurueck\(\) \{\s*if \(stelle > 0\) gehe\(stelle - 1, false\);/);
+  assert.match(praes, /const wuerfeln = \(\) => ziele\.forEach\(\(e\) => \{ e\.textContent = zahl\(1000 \+ Math\.floor\(Math\.random\(\) \* 9000\)\); \}\);/, 'unter dem Rauch steht nie die echte Zahl');
+  assert.strictEqual((praes.match(/raetsel\(folie\(/g) || []).length, 4, 'Flaschen, Umsatz, Gewinn, Lager');
+  assert.doesNotMatch(praes + css, /praes-frage/);
+  assert.match(css, /\.praes-folie\.verdeckt \.praes-rauch \{ opacity: 1; visibility: visible; transform: none;/);
+  assert.match(css, /\.praes-folie\.aktiv\.verdeckt \.geheim \{ opacity: 0; transition: none; \}/);
+  // Codex v56: Balkenlängen und Vorlese-Texte verraten die Zahl nicht; eine verlassene Folie bleibt verhüllt
+  assert.match(css, /\.praes-folie\.verdeckt \.praes-rang \.praes-wachs \{ transform: scaleX\(0\); transition: none; \}/);
+  assert.match(praes, /if \(da\) f\.classList\.toggle\('verdeckt', zu\);/);
+  assert.match(praes, /f\.querySelectorAll\('\.praes-zahl, \.geheim, \.praes-rang, svg'\)/);
+  assert.match(sw, /const VERSION = 'v56';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {
