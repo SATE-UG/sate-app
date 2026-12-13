@@ -134,6 +134,7 @@
   S.renderAlle = function () {
     Object.keys(S.ansichten).forEach((n) => S.ansichten[n]());
     if (typeof S.zahlenAuffrischen === 'function') S.zahlenAuffrischen(); // ein offenes Zahlen-Blatt zeigt den neuen Stand
+    if (typeof S.praesentationAuffrischen === 'function') S.praesentationAuffrischen(); // eine laufende Präsentation auch (seit v57)
     if (typeof S.aufgabenAuffrischen === 'function') S.aufgabenAuffrischen(); // ebenso ein offenes Blatt mit Aufgaben
     standZeigen();
     S.offlineZeigen();

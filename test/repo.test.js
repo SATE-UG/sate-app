@@ -922,7 +922,11 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(css, /\.praes-folie\.verdeckt \.praes-rang \.praes-wachs \{ transform: scaleX\(0\); transition: none; \}/);
   assert.match(praes, /if \(da\) f\.classList\.toggle\('verdeckt', zu\);/);
   assert.match(praes, /f\.querySelectorAll\('\.praes-zahl, \.geheim, \.praes-rang, svg'\)/);
-  assert.match(sw, /const VERSION = 'v56';/);
+  // Seit v57: Kommt ein neuer Stand, während die Präsentation läuft, ziehen die Folien nach (sonst stünde der gespeicherte alte Stand da)
+  assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
+  assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
+  assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
+  assert.match(sw, /const VERSION = 'v57';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {

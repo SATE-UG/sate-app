@@ -25,6 +25,8 @@
   let vorher = null;  // Fokus vor dem Start
   let lauf = 0;       // laufende Zähl-Animation (requestAnimationFrame)
   let flimmer = 0;    // Uhr für die wechselnden Ziffern unter dem Rauch, solange eine Zahl verhüllt ist
+  let gezeigt = null; // das Jahr, dessen Folien gerade stehen
+  let abdruck = '';   // die Zahlen dieser Folien als Text: Nur wenn sie sich ändern, wird neu gebaut
 
   const folie = (klasse, ...kinder) => h('section', { class: 'praes-folie ' + klasse }, kinder);
   const label = (text) => h('p', { class: 'praes-label', text: text });
@@ -275,6 +277,8 @@
   function zeigen(jahr) {
     const d = S.jahresZahlen(jahr);
     if (!d || !wurzel) return false;
+    gezeigt = jahr;
+    abdruck = JSON.stringify(d);
     folien = bauen(d);
     stelle = 0;
     wurzel.querySelector('.praes-buehne').replaceChildren(...folien);
@@ -319,10 +323,37 @@
     document.removeEventListener('fullscreenchange', vollbildWechsel);
     if (document.fullscreenElement && typeof document.exitFullscreen === 'function') document.exitFullscreen().catch(() => {});
     e.remove();
+    gezeigt = null;
+    abdruck = '';
     document.body.classList.remove('praes-laeuft');
     if (vorher && typeof vorher.focus === 'function' && document.contains(vorher)) vorher.focus({ preventScroll: true });
     vorher = null;
   }
+
+  /**
+   * Kommt ein neuer Stand, während die Präsentation läuft (seit v57): Folien aus den neuen Zahlen neu bauen, an derselben
+   * Stelle bleiben, eine verhüllte Zahl bleibt verhüllt. Sonst stünden die Zahlen des alten, gespeicherten Stands da
+   * (Mark sah so den Lagerbestand vom 12. November, weil die Präsentation gleich nach dem Öffnen der Seite startete).
+   */
+  S.praesentationAuffrischen = function () {
+    if (!wurzel || gezeigt === null) return;
+    const d = S.jahresZahlen(gezeigt);
+    // Gleiche Zahlen (z. B. ein Abruf ohne Neues): nichts anfassen, sonst zählte die offene Zahl noch einmal von vorn (Codex v57)
+    if (!d || JSON.stringify(d) === abdruck) return;
+    abdruck = JSON.stringify(d);
+    const name = folien[stelle] ? folien[stelle].className.split(' ')[1] : '';
+    const zu = !!folien[stelle] && folien[stelle].classList.contains('verdeckt');
+    const f = document.activeElement;
+    const jahrFokus = f && f.closest && f.closest('.praes-jahre') ? f.textContent : '';
+    folien = bauen(d);
+    wurzel.querySelector('.praes-buehne').replaceChildren(...folien);
+    wurzel.querySelector('.praes-punkte').replaceChildren(...folien.map(() => h('span', { class: 'praes-punkt' })));
+    const neu = folien.findIndex((x) => x.classList.contains(name));
+    // Dieselbe Folie behält ihren Zustand; gibt es sie nicht mehr, beginnt die Ersatzfolie verhüllt
+    gehe(neu >= 0 ? neu : Math.min(stelle, folien.length - 1), neu >= 0 ? zu : true);
+    const knopf = jahrFokus ? Array.from(wurzel.querySelectorAll('.praes-folie.aktiv .praes-jahre button')).find((b) => b.textContent === jahrFokus) : null;
+    if (knopf) knopf.focus({ preventScroll: true });
+  };
 
   /** Präsentation sofort beenden (auch beim Abmelden, damit keine Zahlen stehen bleiben; app.js). */
   S.praesentationBeenden = beenden;
@@ -342,6 +373,12 @@
       if (andere) { start = andere.jahr; d = andere; }
     }
     if (!d || (!d.summe && !d.gewinn)) return false;
+    // Steht noch der gespeicherte Stand eines früheren Tages da: gleich frisch laden, die Folien ziehen nach (praesentationAuffrischen)
+    const u = S.zustand ? S.zustand.daten : null;
+    if (u && u.heute !== H.heuteBerlin() && typeof S.laden === 'function' && typeof navigator !== 'undefined' && navigator.onLine !== false) {
+      const p = S.laden();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
     vorher = document.activeElement;
     wurzel = h('div', { class: 'praes', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Präsentation', tabindex: '-1' },
       h('div', { class: 'praes-buehne', onclick: (ev) => { if (!ev.target.closest('button')) weiter(); } }),
