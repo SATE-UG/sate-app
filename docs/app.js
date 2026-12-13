@@ -463,6 +463,7 @@
    * offene Rückfragen und Rückmeldungen. Rückgabe: Code wirklich gelöscht?
    */
   function vergessen() {
+    if (typeof S.praesentationBeenden === 'function') S.praesentationBeenden(); // keine Zahlen stehen lassen (seit v54)
     const geloescht = S.speicher.loeschen(K.code);
     S.speicher.loeschen(K.daten);
     S.speicher.loeschen(K.ansicht);
@@ -566,8 +567,12 @@
     else ansichtZeigen(knopf.dataset.ansicht);
   });
   el('leiste').addEventListener('keydown', (ev) => {
-    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-    const i = (ANSICHTEN.indexOf(Z.ansicht) + (ev.key === 'ArrowRight' ? 1 : ANSICHTEN.length - 1)) % ANSICHTEN.length;
+    // Im breiten Fenster steht die Leiste senkrecht (seit v54): dort wechseln Pfeil hoch und runter den Reiter
+    const senkrecht = typeof S.istBreit === 'function' && S.istBreit();
+    const vor = ev.key === 'ArrowRight' || (senkrecht && ev.key === 'ArrowDown');
+    if (!vor && ev.key !== 'ArrowLeft' && !(senkrecht && ev.key === 'ArrowUp')) return;
+    ev.preventDefault();
+    const i = (ANSICHTEN.indexOf(Z.ansicht) + (vor ? 1 : ANSICHTEN.length - 1)) % ANSICHTEN.length;
     ansichtZeigen(ANSICHTEN[i]);
     el('reiter-' + ANSICHTEN[i]).focus();
   });

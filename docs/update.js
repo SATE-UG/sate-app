@@ -27,6 +27,7 @@
   /** Gibt es Eingaben, die beim Neuladen verloren gingen? */
   function ungespeichert() {
     if (Z.schreibt) return true;
+    if (typeof S.praesentationLaeuft === 'function' && S.praesentationLaeuft()) return true; // mitten in der Präsentation nicht neu laden (seit v54)
     const d = S.el('dialog');
     if (d && d.open) return true;
     if (typeof S.eintragenHatEingaben === 'function' && S.eintragenHatEingaben()) return true;

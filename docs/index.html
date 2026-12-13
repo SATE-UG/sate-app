@@ -37,6 +37,15 @@
         <svg class="icon" viewBox="0 0 24 24" focusable="false"><path d="M12 5v14"/><path d="M6.5 13.5 12 19l5.5-5.5"/></svg>
       </div>
       <div class="kopf-knoepfe">
+        <!-- Nur auf breiten Bildschirmen (style.css): die Zahlen eines Jahres als Folien im Vollbild (praesentation.js) -->
+        <button id="praes-start" type="button" class="praes-start">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M10 8.2l4.6 2.55L10 13.3z"/><path d="M8 20.5h8"/></svg>
+          <span>Präsentation starten</span>
+        </button>
+        <!-- Nur auf breiten Bildschirmen: neu laden (am Handy reicht Runterziehen, Mark v47) -->
+        <button id="aktualisieren-breit" type="button" class="rund breit-nur" aria-label="Zahlen neu laden">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4"/><path d="M19.5 4.5v4.6h-4.6"/></svg>
+        </button>
         <!-- Stand als kurzen Text teilen (iOS-Teilen-Menü, sonst in die Zwischenablage) -->
         <button id="teilen" type="button" class="rund" aria-label="Stand teilen" hidden>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="M8 7l4-3.5L16 7"/><path d="M8.5 10.5H7a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1.5"/></svg>
@@ -251,10 +260,12 @@
   <script src="hilfen.js"></script>
   <script src="kern.js"></script>
   <script src="ansichten.js"></script>
+  <script src="breit.js"></script>
   <script src="eintragen.js"></script>
   <script src="aufgaben.js"></script>
   <script src="app.js"></script>
   <script src="gesten.js"></script>
   <script src="update.js"></script>
+  <script src="praesentation.js"></script>
 </body>
 </html>

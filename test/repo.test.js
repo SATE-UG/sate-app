@@ -224,7 +224,7 @@ test('PWA: Service Worker cacht alle Hüllen-Dateien, Version im Cache-Namen', (
 
 test('PWA: keine fremden Skripte, Code nie in URLs', () => {
   const skripte = ['docs/app.js', 'docs/kern.js', 'docs/ansichten.js', 'docs/eintragen.js', 'docs/aufgaben.js', 'docs/hilfen.js', 'docs/sw.js', 'docs/config.js',
-    'docs/gesten.js', 'docs/update.js'];
+    'docs/gesten.js', 'docs/update.js', 'docs/breit.js', 'docs/praesentation.js'];
   for (const d of ['docs/index.html'].concat(skripte)) {
     const t = lies(d);
     const urls = t.match(/https?:\/\/[^\s"'`)\\]+/g) || [];
@@ -706,7 +706,7 @@ test('PWA: sichtbares Glas und Bewegung (v46, zurückhaltender seit v47) – Inh
   assert.match(gesten, /tritt\(B\.TRITT_TIPP\);/);
   // Seit v47 kein Neu-laden-Knopf mehr oben rechts (Mark: Runterziehen reicht); Teilen bleibt, Ziehen lädt weiter neu
   assert.doesNotMatch(html + app, /neu-laden/);
-  assert.match(html, /<div class="kopf-knoepfe">\s*<!--[^>]*-->\s*<button id="teilen" type="button" class="rund" aria-label="Stand teilen" hidden>[\s\S]*?<\/button>\s*<\/div>/);
+  assert.match(html, /<div class="kopf-knoepfe">\s*<!--[^>]*-->\s*<button id="praes-start" type="button" class="praes-start">[\s\S]*?<span>Präsentation starten<\/span>\s*<\/button>\s*<!--[^>]*-->\s*<button id="aktualisieren-breit" type="button" class="rund breit-nur" aria-label="Zahlen neu laden">[\s\S]*?<\/button>\s*<!--[^>]*-->\s*<button id="teilen" type="button" class="rund" aria-label="Stand teilen" hidden>[\s\S]*?<\/button>\s*<\/div>/);
   assert.match(gesten, /if \(H\.gummiband\(x\.dy\) >= ZIEH_SCHWELLE_PX && x\.sek\.scrollTop <= 0 && !ziehLaedt\) laden\(\);/);
   assert.strictEqual((lies('docs/eintragen.js').match(/Bitte die Seite nach unten ziehen, um neu zu laden\./g) || []).length, 2, 'beide Hinweise ohne den Knopf');
   assert.doesNotMatch(lies('docs/eintragen.js') + lies('docs/ansichten.js') + lies('docs/kern.js') + lies('docs/aufgaben.js'), /oben rechts/, 'kein Hinweis mehr auf einen Knopf oben rechts');
@@ -851,7 +851,51 @@ test('PWA: Kosten als eigenes Thema, Abschnitte zum Aufklappen, Gewinn mit Vorja
   // Seit v53: Das Blatt „Alle Zahlen“ hat immer die volle Höhe, damit es beim Themenwechsel nicht springt (Mark)
   assert.match(css, /\n\.blatt\.gross \{ height: calc\(100% - 44px - env\(safe-area-inset-top\)\); \}/);
   assert.match(lies('docs/kern.js'), /b\.classList\.toggle\('gross', gross === true\);/);
-  assert.match(lies('docs/sw.js'), /const VERSION = 'v53';/);
+});
+
+test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spalten, Folien aus den Zahlen der App', () => {
+  const css = lies('docs/style.css');
+  const html = lies('docs/index.html');
+  const breit = lies('docs/breit.js');
+  const praes = lies('docs/praesentation.js');
+  // Am Handy ändert sich nichts: Alles Neue fürs Layout steht in einer Regel ab 1000 px, der Knopf ist sonst unsichtbar
+  const regel = css.slice(css.indexOf('@media (min-width: 1000px) {'), css.indexOf('/* Präsentation (seit v54'));
+  assert.ok(regel.length > 1500);
+  assert.match(css, /\n\.praes-start, \.breit-nur \{ display: none; \}\n@media \(min-width: 1000px\) \{/);
+  assert.match(regel, /--rand-l: calc\(var\(--seitenleiste\) \+ var\(--rand-r\)\);\s*--leiste: 0px;/);
+  assert.match(regel, /\.leiste-pille \{ top: calc\(92px \+ \(var\(--lw, 0\) \+ var\(--lp, 0\)\) \* 48px\);/, 'der Daumen wandert senkrecht mit');
+  // Seitenleiste wie in einer Web-Anwendung: bündig links über die ganze Höhe, Logo oben, „Präsentation starten“ unten
+  assert.match(regel, /\.leiste, \.leiste\.klein \{\s*left: 0; right: auto; top: 0; bottom: 0;/);
+  assert.match(regel, /\.leiste::before \{ content: ''; background: url\(bilder\/logo\.png\)/);
+  assert.match(regel, /\.praes-start \{ position: fixed; left: 14px; bottom: 16px;/);
+  // Am PC gibt es kein Runterziehen: eigener Knopf zum Neuladen; Pfeil hoch und runter wechseln den Reiter; kein Auto-Update mitten in der Präsentation
+  assert.match(breit, /const neu = S\.el\('aktualisieren-breit'\);\s*if \(neu\) neu\.addEventListener\('click', \(\) => \{ if \(typeof S\.aktualisieren === 'function'\) S\.aktualisieren\(\); \}\);/);
+  assert.match(lies('docs/app.js'), /const senkrecht = typeof S\.istBreit === 'function' && S\.istBreit\(\);\s*const vor = ev\.key === 'ArrowRight' \|\| \(senkrecht && ev\.key === 'ArrowDown'\);/, 'am Handy bleiben Pfeil hoch und runter frei');
+  assert.match(praes, /f\.inert = i !== stelle;/);
+  assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationBeenden === 'function'\) S\.praesentationBeenden\(\);/);
+  assert.match(lies('docs/update.js'), /S\.praesentationLaeuft\(\)\) return true;/);
+  // Präsentation: Zahlen zählen hoch, Vergleiche mit den Vorjahren (Flaschen, Umsatz, Gewinn je Jahr), Verlauf als Linie
+  assert.match(praes, /function zaehlen\(f\) \{/);
+  assert.match(praes, /function gewinnJahre\(d\) \{/);
+  assert.match(praes, /function verlaufFolie\(d\) \{/);
+  assert.match(lies('docs/ansichten.js'), /const jv = H\.jahresVergleich\(kan\.werte, a\.heute, jahr\);/, 'Monate aus denselben Werten wie die Jahressumme (Codex v54)');
+  assert.match(regel, /\.breit-raster \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+  assert.match(regel, /#lager-inhalt \{ grid-column: 1; grid-row: 2 \/ 6; \}/);
+  // breit.js: ordnet nur im breiten Fenster, Reihenfolge bleibt (erst links, dann rechts), zeichnet beim Wechsel neu
+  assert.match(html, /<script src="ansichten\.js"><\/script>\s*<script src="breit\.js"><\/script>\s*<script src="eintragen\.js"><\/script>/);
+  assert.match(breit, /const BREIT = '\(min-width: 1000px\)';/);
+  assert.match(breit, /if \(S\.istBreit\(\)\) ordnen\(S\.el\(ZIELE\[name\]\)\);/);
+  assert.match(breit, /ziel\.append\(h\('div', \{ class: 'breit-raster' \}, spalte\(t\.teile\.slice\(0, k\)\), spalte\(t\.teile\.slice\(k\)\)\)\);/);
+  // Präsentation: Zahlen nur aus dem Stand der App, Bedienung mit Tasten, Vollbild, Balken per CSSOM (CSP)
+  assert.match(html, /<script src="update\.js"><\/script>\s*<script src="praesentation\.js"><\/script>/);
+  assert.match(praes, /const d = S\.jahresZahlen\(jahr\);/);
+  assert.match(praes, /if \(ev\.key === 'Escape'\) \{ ev\.preventDefault\(\); beenden\(\); return; \}/);
+  assert.match(praes, /e\.style\[hoch \? 'height' : 'width'\] = /);
+  assert.doesNotMatch(praes, /\d{3,}\s*€|[·•]/, 'keine festen Beträge, keine Trennpunkte');
+  assert.match(lies('docs/ansichten.js'), /S\.jahresZahlen = function \(jahr\) \{/);
+  const sw = lies('docs/sw.js');
+  assert.match(sw, /'ansichten\.js',\s*'breit\.js',\s*'praesentation\.js',/);
+  assert.match(sw, /const VERSION = 'v54';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {

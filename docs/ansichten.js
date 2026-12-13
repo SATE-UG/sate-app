@@ -1822,6 +1822,51 @@
   S.auswertung = auswertung;
 
   /**
+   * Zahlen eines Jahres für die Präsentation (seit v54, praesentation.js), aus dem gezeigten Stand: { jahr, jahre (mit
+   * Verkäufen oder Gewinn, neuestes zuerst), laeuft, heute, summe und vergleich (H.auswerten; null ohne Verkäufe im Jahr),
+   * kanaele, kunden (Gruppen nach Flaschen), monate (H.jahresVergleich), gewinn ({ gewinn, einnahmen, kosten, vorjahr,
+   * fertig, unvollstaendig } oder null, dieselbe Rechnung wie die Gewinn-Karte in den Zahlen), reihe (je Jahr Flaschen
+   * und Umsatz), gewinne (je Jahr Gewinn), kategorien (die größten sonstigen Kosten), bestand (Flaschen heute, nur im
+   * laufenden Jahr) }. Ohne geladene Verkäufe null.
+   */
+  S.jahresZahlen = function (jahr) {
+    const u = Z.daten;
+    const a = auswertung();
+    if (!u || !a || !a.zeilen || typeof jahr !== 'number') return null;
+    const zd = zahlenDaten();
+    const kosten = zd && zd.mehr && zd.mehr.marge ? zd.mehr.marge.kostenJeZeile : null;
+    const rechne = (nach) => H.auswerten(a.zeilen, kosten, a.heute, { kennzahl: 'flaschen', jahr: jahr, nach: nach });
+    const kan = rechne('kanal');
+    if (!kan) return null;
+    const da = kan.jahr === jahr;
+    const gw = kosten ? gewinnFuer(jahr) : null;
+    const gwDa = !!gw && !gw.hinweis && gw.jahr === jahr && !(gw.ohneEinnahmen && !gw.guv) && zahlDa(gw.summe.gewinn);
+    const gv = gwDa ? gw.guv : null;
+    const einnahmen = !gwDa ? null : gv ? (zahlDa(gv.umsatz) ? gv.umsatz + (zahlDa(gv.ertraege) ? gv.ertraege : 0) : null) : gw.summe.einnahmen;
+    // Monate aus denselben Werten wie die Jahressumme (Rechnungen mit Datum nach heute zählen noch nicht, Codex v54)
+    const jv = H.jahresVergleich(kan.werte, a.heute, jahr);
+    const k = u.kennzahlen || {};
+    // Zum Vergleich: jedes Jahr mit Verkäufen (Flaschen, Umsatz) und jedes Jahr mit Gewinn, ältestes zuerst
+    const reihe = kan.jahre.slice().sort((p, q) => p - q).map((j) => {
+      const x = j === jahr && da ? kan : H.auswerten(a.zeilen, kosten, a.heute, { kennzahl: 'flaschen', jahr: j, nach: 'kanal' });
+      return x && x.jahr === j ? { jahr: j, flaschen: x.summe.flaschen, umsatz: x.summe.umsatz } : null;
+    }).filter(Boolean);
+    const gewinne = (gw && Array.isArray(gw.jahre) && !gw.hinweis ? gw.jahre : []).slice().sort((p, q) => p - q).map((j) => {
+      const x = j === jahr ? gw : gewinnFuer(j);
+      return x && !x.hinweis && x.jahr === j && !(x.ohneEinnahmen && !x.guv) && zahlDa(x.summe.gewinn) ? { jahr: j, gewinn: x.summe.gewinn, fertig: gewinnFertig(x) } : null;
+    }).filter(Boolean);
+    const diesesJahr = Number(a.heute.slice(0, 4));
+    return { jahr: jahr, jahre: Array.from(new Set(kan.jahre.concat(gw && Array.isArray(gw.jahre) ? gw.jahre : []))).sort((p, q) => q - p),
+      laeuft: jahr === diesesJahr, heute: a.heute, summe: da ? kan.summe : null, vergleich: da ? kan.vergleich : null,
+      kanaele: da ? kan.gruppen : [], kunden: da ? ((rechne('kunde') || {}).gruppen || []) : [], monate: jv ? jv.monate : [],
+      gewinn: gwDa ? { gewinn: gw.summe.gewinn, einnahmen: einnahmen, kosten: zahlDa(einnahmen) ? einnahmen - gw.summe.gewinn : null,
+        vorjahr: gewinnVorjahr(jahr), fertig: gewinnFertig(gw), unvollstaendig: !!(gw.fehler || gw.fehlerEinnahmen) } : null,
+      reihe: reihe, gewinne: gewinne,
+      kategorien: gwDa && !gw.nurGuv ? gw.kategorien.filter((x) => x.netto > 0).slice(0, 6).map((x) => ({ name: x.kategorie, netto: x.netto })) : [],
+      bestand: jahr === diesesJahr && zahlDa(k.gesamtbestand) ? k.gesamtbestand : null };
+  };
+
+  /**
    * Animation beim ersten Zeigen: ein Diagramm wächst bzw. blendet ein, wenn es in dieser Form (Flaschen/Umsatz, Jahr)
    * zum ersten Mal zu sehen ist – nicht bei jedem Neuladen im Hintergrund und nicht unsichtbar im Hintergrund-Reiter.
    * Zeichnet die App es kurz danach nochmal (gespeicherter Stand, dann frischer), läuft sie in den ersten 700 ms weiter.

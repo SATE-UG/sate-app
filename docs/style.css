@@ -1905,3 +1905,189 @@ body.gescrollt .ziehen-platz::before { opacity: 1; }
 .push-zeile > span { flex: 1; min-width: 0; }
 .push-zeile .push-icon { flex: none; width: 16px; height: 16px; }
 .push-zeile .text-link { flex: none; width: auto; min-height: 32px; padding: 0 2px; font-size: 13px; font-weight: 500; color: var(--akzent); }
+
+/* ============================================================================================================
+   Breite Bildschirme (seit v54, Mark 2026-12-13: Web-Ansicht am PC, die Seitenleiste „wie in einer Web-Anwendung“).
+   Ab 1000 px: links eine feste Seitenleiste über die ganze Höhe (Logo, die fünf Bereiche als Zeilen, unten
+   „Präsentation starten“), der Inhalt nutzt eine breite Spalte daneben, Start, Zahlen und Kunden in zwei Spalten
+   (breit.js), das Lager als Raster. Am Handy ändert sich nichts.
+   ============================================================================================================ */
+.praes-start, .breit-nur { display: none; }
+@media (min-width: 1000px) {
+  :root {
+    --seitenleiste: 248px;
+    --spalte: min(1080px, calc(100vw - var(--seitenleiste) - 96px));
+    --rand-r: calc((100vw - var(--seitenleiste) - var(--spalte)) / 2);
+    --rand-l: calc(var(--seitenleiste) + var(--rand-r));
+    --leiste: 0px;
+  }
+  .seite { max-width: none; }
+  .breit-nur { display: inline-grid; }
+  /* Das Logo steht in der Seitenleiste, der Kopf trägt hier nur die Knöpfe rechts */
+  .kopf .logo { visibility: hidden; }
+  body.mit-leiste .kopf { z-index: 11; } /* über der Seitenleiste: „Präsentation starten“ gehört zum Kopf und steht fest unten in ihr */
+
+  /* Seitenleiste: bündig links, volle Höhe, feine Linie zum Inhalt; oben das Logo, darunter die Bereiche als Zeilen */
+  .leiste, .leiste.klein {
+    left: 0; right: auto; top: 0; bottom: 0;
+    width: var(--seitenleiste); height: auto; margin: 0;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: 76px; grid-auto-rows: 44px; row-gap: 4px; align-content: start;
+    padding: 12px 14px; border-radius: 0;
+    background: rgba(255, 255, 255, 0.025);
+    -webkit-backdrop-filter: blur(24px) saturate(120%); backdrop-filter: blur(24px) saturate(120%);
+    box-shadow: inset -0.5px 0 0 var(--linie);
+    transition: none;
+  }
+  .leiste::before { content: ''; background: url(bilder/logo.png) no-repeat 12px 50% / auto 26px; }
+  .leiste::after { display: none; }
+  .leiste-pille { top: calc(92px + (var(--lw, 0) + var(--lp, 0)) * 48px); bottom: auto; left: 14px; width: calc(100% - 28px); height: 44px; border-radius: 12px; }
+  .leiste-pille::before { background: rgba(255, 255, 255, 0.1); }
+  .leiste:has(button.gedrueckt) .leiste-pille::before { transform: none; }
+  .leiste button, .leiste.klein button { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 0 12px; border-radius: 12px;
+    font-size: 15px; font-weight: 500; letter-spacing: 0; text-shadow: none; color: var(--leise); transition: background-color 0.15s ease, color 0.15s ease; }
+  .leiste button:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+  .leiste button[aria-selected="true"] { color: var(--text); font-weight: 600; }
+  .leiste button span, .leiste.klein button span, .leiste .reiter-plus span {
+    position: static; width: auto; height: auto; max-height: none; clip: auto; overflow: visible; opacity: 1; white-space: nowrap; }
+  .leiste .icon, .leiste .reiter-plus .icon { width: 21px; height: 21px; filter: none; }
+  .leiste .reiter-plus, .leiste .reiter-plus[aria-selected="true"] { color: var(--akzent); }
+  /* „Präsentation starten“: unten in der Seitenleiste, abgesetzt durch eine feine Linie */
+  .praes-start { position: fixed; left: 14px; bottom: 16px; z-index: 12; width: calc(var(--seitenleiste) - 28px); min-height: 48px;
+    display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06); box-shadow: var(--glas-kante); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: background-color 0.15s ease; }
+  .praes-start:hover { background: rgba(255, 255, 255, 0.11); }
+  .praes-start:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+  .praes-start .icon { width: 21px; height: 21px; color: var(--akzent); }
+  /* Sehr niedriges Fenster: Der Knopf läge über den Bereichen, dann lieber ohne (Codex v54) */
+  @media (max-height: 430px) { .praes-start { display: none; } }
+
+  /* Zwei Spalten (breit.js legt die Abschnitte in zwei Kästen, Reihenfolge wie am Handy: erst links, dann rechts) */
+  .breit-raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .breit-spalte { min-width: 0; }
+  .breit-spalte > .breit-block:first-child > :first-child { margin-top: 0; }
+  /* Reihen, die am Handy bis an den Bildschirmrand laufen, bleiben hier in ihrer Spalte und brechen um */
+  .filter-chips, .team-reihe { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; flex-wrap: wrap; overflow: visible; }
+  .blatt .dash-themen { margin: 0 0 14px; padding: 5px 0 6px; }
+
+  /* Lager: links Bestand und Standorte, rechts Verlauf und alles Weitere */
+  #ansicht-lager { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr auto; column-gap: 32px; align-content: start; }
+  #ansicht-lager > .titel, #ansicht-lager > .fuss { grid-column: 1 / -1; }
+  #lager-inhalt { grid-column: 1; grid-row: 2 / 6; }
+  #verlauf-anker { grid-column: 2; grid-row: 2; margin-top: 0; }
+  #verlauf-inhalt { grid-column: 2; grid-row: 3; }
+  #abfuellungen-inhalt { grid-column: 2; grid-row: 4; }
+  #zuordnen-inhalt { grid-column: 2; grid-row: 5; }
+  /* Eintragen bleibt eine ruhige, schmale Spalte */
+  #ansicht-eintragen > * { max-width: 600px; }
+}
+
+/* Präsentation (seit v54, praesentation.js): die Zahlen eines Jahres Folie für Folie, im Vollbild. Schwarz mit dem
+   ruhigen Licht der App, Überschriften in der Marken-Schrift. Große Zahlen zählen hoch, Balken, Säulen und Linien
+   bauen sich auf, sobald ihre Folie erscheint (Klasse `aktiv`). */
+body.praes-laeuft { overflow: hidden; }
+.praes { position: fixed; inset: 0; z-index: 300; background: #000000; color: var(--text); overflow: hidden; outline: none; }
+.praes::before { content: ''; position: absolute; inset: -20%; pointer-events: none;
+  background: radial-gradient(40% 36% at 18% 12%, rgba(236, 235, 230, 0.10), transparent 70%), radial-gradient(36% 40% at 88% 92%, rgba(236, 235, 230, 0.07), transparent 70%);
+  animation: praes-licht 26s ease-in-out infinite alternate; }
+@keyframes praes-licht { to { transform: translate3d(3%, -2%, 0) scale(1.06); } }
+.praes-buehne { position: absolute; inset: 0; cursor: pointer; }
+.praes-folie { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 7vh 8vw 13vh;
+  opacity: 0; visibility: hidden; transform: translateY(22px) scale(0.985); transition: opacity 0.4s ease, transform 0.7s var(--sanft), visibility 0s linear 0.4s; }
+.praes-folie.aktiv { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+/* Was auf der Folie steht, kommt nacheinander herein */
+.praes-folie > *, .praes-links-teil > *, .praes-grafik > * { opacity: 0; transform: translateY(14px); transition: opacity 0.5s ease, transform 0.7s var(--sanft); }
+.praes-folie.aktiv > *, .praes-folie.aktiv .praes-links-teil > *, .praes-folie.aktiv .praes-grafik > * { opacity: 1; transform: none; }
+.praes-folie.aktiv > :nth-child(2), .praes-folie.aktiv .praes-links-teil > :nth-child(2) { transition-delay: 0.12s; }
+.praes-folie.aktiv > :nth-child(3), .praes-folie.aktiv .praes-links-teil > :nth-child(3) { transition-delay: 0.24s; }
+.praes-folie.aktiv > :nth-child(4), .praes-folie.aktiv .praes-links-teil > :nth-child(4) { transition-delay: 0.36s; }
+.praes-folie.aktiv .praes-grafik > * { transition-delay: 0.3s; }
+.praes-titel, .praes-ende { align-items: center; text-align: center; }
+.praes-logo { height: clamp(40px, 7vh, 84px); width: auto; margin-bottom: 5vh; }
+.praes-haupt { margin: 0; font-family: var(--marke); font-size: clamp(40px, 7vw, 120px); font-weight: 400; line-height: 1.05; letter-spacing: -0.02em; }
+.praes-haupt strong { font-weight: 700; }
+.praes-label { margin: 0 0 2vh; font-family: var(--marke); font-size: clamp(20px, 2.6vw, 42px); color: var(--leise); }
+.praes-zahl { margin: 0; font-size: clamp(72px, 13vw, 240px); font-weight: 800; line-height: 0.95; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.praes-einheit { font-size: 0.32em; font-weight: 600; letter-spacing: 0; color: var(--leise); }
+.praes-unter { margin: 3vh 0 0; font-size: clamp(17px, 2vw, 32px); line-height: 1.3; color: var(--leise); }
+.praes-unter:empty { display: none; }
+.praes-unter strong { color: var(--text); font-weight: 600; }
+.praes-plus { color: var(--gruen); }
+.praes-minus { color: var(--rot); }
+.praes-jahre { display: flex; gap: 10px; margin-top: 5vh; }
+.praes-fussnote { margin: 1vh 0 0; font-size: clamp(13px, 1.3vw, 20px); color: var(--leise); text-align: right; }
+/* Zahl links, Grafik rechts */
+.praes-zwei { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 6vw; align-items: center; }
+.praes-links-teil, .praes-grafik { min-width: 0; }
+.praes-zwei .praes-zahl { font-size: clamp(64px, 10.5vw, 200px); }
+.praes-zwei .praes-reihe { grid-template-columns: minmax(70px, 7vw) minmax(0, 1fr) 6.5em; font-size: clamp(18px, 2vw, 32px); }
+.praes-links-teil .praes-rang { margin-top: 4vh; }
+.praes-links-teil .praes-reihe { grid-template-columns: minmax(120px, 11vw) minmax(0, 1fr) 6.5em; }
+/* Balken, Säulen: wachsen, sobald die Folie erscheint (--i staffelt sie) */
+.praes-wachs { display: block; transform: scaleX(0); transform-origin: left center; transition: transform 0.9s var(--sanft); }
+.praes-wachs.hoch { transform: scaleY(0); transform-origin: center bottom; }
+.praes-folie.aktiv .praes-wachs { transform: none; transition-delay: calc(0.35s + var(--i, 0) * 0.06s); }
+/* Säulen je Monat: Vorjahr blass daneben */
+.praes-saeulen { display: flex; align-items: flex-end; gap: 1.3vw; height: 44vh; margin-top: 2vh; }
+.praes-saeule { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 1.2vh; }
+.praes-paar { flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; gap: 3px; }
+.praes-paar i { flex: 1; min-height: 3px; border-radius: 9px 9px 3px 3px; background: rgba(255, 255, 255, 0.34); }
+.praes-paar i.davor { background: rgba(255, 255, 255, 0.11); }
+.praes-saeule.beste .praes-paar i:not(.davor) { background: var(--akzent); }
+.praes-wert { min-height: 1.3em; font-size: clamp(16px, 2vw, 30px); font-weight: 700; color: var(--akzent); font-variant-numeric: tabular-nums; }
+.praes-monat { font-size: clamp(13px, 1.5vw, 22px); color: var(--leise); }
+.praes-saeule.beste .praes-monat { color: var(--text); font-weight: 600; }
+.praes-legende { display: flex; align-items: center; justify-content: space-between; gap: 4vw; flex-wrap: wrap; }
+.praes-zeichen { display: inline-flex; align-items: center; gap: 10px; font-size: 0.8em; }
+.praes-zeichen i { display: inline-block; width: 16px; height: 16px; margin-left: 14px; border-radius: 5px; background: rgba(255, 255, 255, 0.34); }
+.praes-zeichen i.davor { background: rgba(255, 255, 255, 0.13); }
+.praes-zeichen i.strich { width: 28px; height: 4px; border-radius: 2px; background: var(--akzent); }
+.praes-zeichen i.strich.davor { background: rgba(255, 255, 255, 0.35); }
+/* Verlauf als Linie: zeichnet sich von links nach rechts */
+.praes-kurve { width: 100%; height: 50vh; margin-top: 1vh; overflow: visible; }
+.praes-gitter { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; }
+.praes-gitter.null { stroke: rgba(255, 255, 255, 0.3); }
+.praes-linie { fill: none; stroke: var(--akzent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1.6s var(--sanft) 0.3s; }
+.praes-linie.davor { stroke: rgba(255, 255, 255, 0.3); stroke-width: 4; stroke-dasharray: 0.012 0.012; stroke-dashoffset: 0; opacity: 0; transition: opacity 0.8s ease 0.3s; }
+.praes-folie.aktiv .praes-linie { stroke-dashoffset: 0; }
+.praes-folie.aktiv .praes-linie.davor { opacity: 1; }
+.praes-punkt-ende { fill: var(--akzent); stroke: #000000; stroke-width: 4; opacity: 0; transition: opacity 0.4s ease 1.7s; }
+.praes-folie.aktiv .praes-punkt-ende { opacity: 1; }
+.praes-achse { fill: var(--leise); font-size: 20px; font-family: var(--schrift); }
+/* Gewinn je Jahr: Säulen über und unter der Nulllinie */
+.praes-gewinnbild { width: 100%; height: 52vh; overflow: visible; }
+.praes-rect { fill: rgba(255, 255, 255, 0.3); transform-box: fill-box; transform-origin: center bottom; transform: scaleY(0); transition: transform 0.9s var(--sanft); }
+.praes-rect.hell { fill: var(--akzent); }
+.praes-rect.minus { fill: var(--rot); transform-origin: center top; }
+.praes-folie.aktiv .praes-rect { transform: none; transition-delay: calc(0.4s + var(--i, 0) * 0.12s); }
+.praes-achse.wert { fill: var(--text); font-size: 24px; font-weight: 700; }
+.praes-achse.wert.minus { fill: var(--rot); }
+.praes-achse.jahr { font-size: 24px; }
+/* Ranglisten und Vergleiche als Zeilen mit Balken */
+.praes-rang { margin-top: 2vh; }
+.praes-reihe { display: grid; grid-template-columns: minmax(180px, 26vw) minmax(0, 1fr) 11em; align-items: center; column-gap: 2.2vw; padding: 1.6vh 0;
+  font-size: clamp(19px, 2.4vw, 40px); }
+.praes-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.praes-nr { display: inline-block; min-width: 1.6em; color: var(--leise); font-weight: 400; font-variant-numeric: tabular-nums; }
+.praes-strich { display: block; height: 1.8vh; min-height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.praes-strich i { height: 100%; border-radius: inherit; background: rgba(255, 255, 255, 0.45); }
+.praes-strich i.hell { background: var(--akzent); }
+.praes-menge { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.praes-trend { display: inline-block; min-width: 4.6em; margin-left: 1.2vw; font-size: 0.72em; font-weight: 600; text-align: right; }
+/* Bedienung: Schließen oben rechts, unten Pfeile und Punkte */
+.praes-zu { position: absolute; top: 24px; right: 24px; }
+.praes-fuss { position: absolute; left: 0; right: 0; bottom: 4vh; display: flex; align-items: center; justify-content: center; gap: 18px; }
+.praes-punkte { display: flex; gap: 8px; }
+.praes-punkt { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); transition: background-color 0.3s ease, transform 0.3s var(--sanft); }
+.praes-punkt.aktiv { background: var(--text); transform: scale(1.25); }
+.praes-pfeil .chevron { margin: 0; border-color: var(--text); }
+.praes-links { transform: translateX(2px) rotate(-135deg); }
+.praes-zu, .praes-fuss { opacity: 0.5; transition: opacity 0.3s ease; }
+.praes:hover .praes-zu, .praes:hover .praes-fuss, .praes-zu:focus-visible, .praes-fuss:focus-within { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .praes::before { animation: none; }
+  .praes-folie, .praes-folie > *, .praes-links-teil > *, .praes-grafik > *, .praes-wachs, .praes-rect, .praes-linie, .praes-punkt-ende { transition: none; }
+  .praes-folie > *, .praes-links-teil > *, .praes-grafik > *, .praes-wachs, .praes-wachs.hoch, .praes-rect { transform: none; opacity: 1; }
+  .praes-linie { stroke-dashoffset: 0; } .praes-linie.davor, .praes-punkt-ende { opacity: 1; }
+}
