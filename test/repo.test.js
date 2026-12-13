@@ -879,7 +879,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(lies('docs/update.js'), /S\.praesentationLaeuft\(\)\) return true;/);
   // Präsentation: Zahlen zählen hoch, Vergleiche mit den Vorjahren (Flaschen, Umsatz, Gewinn je Jahr), Verlauf als Linie
   assert.match(praes, /function zaehlen\(f\) \{/);
-  assert.match(praes, /function gewinnJahre\(d\) \{/);
+  assert.match(praes, /function gewinnJahre\(d, vorab\) \{/);
   assert.match(praes, /function verlaufFolie\(d\) \{/);
   assert.match(lies('docs/ansichten.js'), /const jv = H\.jahresVergleich\(kan\.werte, a\.heute, jahr\);/, 'Monate aus denselben Werten wie die Jahressumme (Codex v54)');
   assert.match(regel, /\.breit-raster \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
@@ -896,8 +896,12 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   // breit.js: ordnet nur im breiten Fenster, Reihenfolge bleibt (erst links, dann rechts), zeichnet beim Wechsel neu
   assert.match(html, /<script src="ansichten\.js"><\/script>\s*<script src="breit\.js"><\/script>\s*<script src="eintragen\.js"><\/script>/);
   assert.match(breit, /const BREIT = '\(min-width: 1000px\)';/);
-  assert.match(breit, /if \(S\.istBreit\(\)\) ordnen\(S\.el\(ZIELE\[name\]\)\);/);
-  assert.match(breit, /ziel\.append\(h\('div', \{ class: 'breit-raster' \}, spalte\(t\.teile\.slice\(0, k\)\), spalte\(t\.teile\.slice\(k\)\)\)\);/);
+  assert.match(breit, /if \(S\.istBreit\(\)\) ordnen\(S\.el\(ZIELE\[name\]\), name !== 'kunden'\);/);
+  assert.match(breit, /ziel\.append\(h\('div', \{ class: 'breit-raster' \+ \(grenzen\.length === 2 \? ' drei' : ''\) \}, raender\.slice\(0, -1\)\.map\(\(von, i\) => spalte\(t\.teile\.slice\(von, raender\[i \+ 1\]\)\)\)\)\);/);
+  // Seit v58: am großen Bildschirm (ab 1840 px) breitere Fläche und drei Spalten, am Laptop unverändert zwei
+  assert.match(breit, /const GROSS = '\(min-width: 1840px\)';/);
+  assert.match(breit, /const grenzen = schnitte\(hoehen, dreiErlaubt && mqGross && mqGross\.matches \? 3 : 2\);/);
+  assert.match(css, /@media \(min-width: 1840px\) \{\s*:root \{ --spalte: min\(1800px, calc\(100vw - var\(--seitenleiste\) - 96px\)\); \}\s*\.breit-raster\.drei \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
   // Präsentation: Zahlen nur aus dem Stand der App, Bedienung mit Tasten, Vollbild, Balken per CSSOM (CSP)
   assert.match(html, /<script src="update\.js"><\/script>\s*<script src="praesentation\.js"><\/script>/);
   assert.match(praes, /const d = S\.jahresZahlen\(jahr\);/);
@@ -914,19 +918,27 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /if \(folien\[stelle\]\.classList\.contains\('verdeckt'\)\) gehe\(stelle, false\);\s*else if \(stelle < folien\.length - 1\) gehe\(stelle \+ 1, true\);/);
   assert.match(praes, /function zurueck\(\) \{\s*if \(stelle > 0\) gehe\(stelle - 1, false\);/);
   assert.match(praes, /const wuerfeln = \(\) => ziele\.forEach\(\(e\) => \{ e\.textContent = zahl\(1000 \+ Math\.floor\(Math\.random\(\) \* 9000\)\); \}\);/, 'unter dem Rauch steht nie die echte Zahl');
-  assert.strictEqual((praes.match(/raetsel\(folie\(/g) || []).length, 4, 'Flaschen, Umsatz, Gewinn, Lager');
+  assert.strictEqual((praes.match(/raetsel\(folie\(/g) || []).length, 3, 'Flaschen, Umsatz, Gewinn (das Lager steht seit v58 gleich da)');
+  // Seit v58 (Mark): Zahl mittig und größer, darunter die Jahre als Säulen (ohne Kacheln, ohne „Was schätzt ihr?“);
+  // verhüllt stehen nur die Jahre davor in eigenem Maßstab, die Säule des Jahres wächst bei der Auflösung
+  assert.match(praes, /function jahresSaeulen\(liste, jahr, feld, text, titel\) \{/);
+  assert.match(praes, /b\.style\.setProperty\('--vor', \(vorHoch > 0 \? \(x\[feld\] \/ vorHoch\) \* 62 : 0\)\.toFixed\(1\) \+ '%'\);/);
+  assert.match(css, /\.praes-mitte \.praes-zahl \{ font-size: clamp\(88px, 16vw, 320px\);/);
+  assert.match(css, /\.praes-folie\.verdeckt \.praes-jahr-saeule:not\(\.aktuell\) \.praes-jahr-bahn i \{ height: var\(--vor\) !important; transition: none; \}/);
+  assert.match(css, /\.praes-folie\.verdeckt \.praes-jahr-saeule\.aktuell \.praes-jahr-bahn i \{ height: 0 !important;/);
+  assert.doesNotMatch(praes + css, /praes-kachel|praes-tipp|Was schätzt ihr/);
   assert.doesNotMatch(praes + css, /praes-frage/);
   assert.match(css, /\.praes-folie\.verdeckt \.praes-rauch \{ opacity: 1; visibility: visible; transform: none;/);
   assert.match(css, /\.praes-folie\.aktiv\.verdeckt \.geheim \{ opacity: 0; transition: none; \}/);
   // Codex v56: Balkenlängen und Vorlese-Texte verraten die Zahl nicht; eine verlassene Folie bleibt verhüllt
   assert.match(css, /\.praes-folie\.verdeckt \.praes-rang \.praes-wachs \{ transform: scaleX\(0\); transition: none; \}/);
   assert.match(praes, /if \(da\) f\.classList\.toggle\('verdeckt', zu\);/);
-  assert.match(praes, /f\.querySelectorAll\('\.praes-zahl, \.geheim, \.praes-rang, svg'\)/);
+  assert.match(praes, /f\.querySelectorAll\('\.praes-zahl, \.geheim, \.praes-rang, \.praes-jahre-bild, svg'\)/);
   // Seit v57: Kommt ein neuer Stand, während die Präsentation läuft, ziehen die Folien nach (sonst stünde der gespeicherte alte Stand da)
   assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
   assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
-  assert.match(sw, /const VERSION = 'v57';/);
+  assert.match(sw, /const VERSION = 'v58';/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {

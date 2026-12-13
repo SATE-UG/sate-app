@@ -8,7 +8,10 @@
   const S = window.SATE;
   const h = S.h;
   const BREIT = '(min-width: 1000px)';
+  // Großer Bildschirm (seit v58, Mark: der große Monitor soll ausgereizt werden): breitere Fläche und drei Spalten (style.css)
+  const GROSS = '(min-width: 1840px)';
   const mq = typeof window.matchMedia === 'function' ? window.matchMedia(BREIT) : null;
+  const mqGross = typeof window.matchMedia === 'function' ? window.matchMedia(GROSS) : null;
   const ZIELE = { uebersicht: 'uebersicht-inhalt', verkaeufe: 'verkaeufe-inhalt', kunden: 'kunden-inhalt' };
 
   /** Ist das Fenster gerade breit (Seitenleiste, zwei Spalten)? */
@@ -43,29 +46,43 @@
     return { oben: oben, teile: teile };
   }
 
-  /** Nach wie vielen Teilen die linke Spalte endet, damit beide Spalten möglichst gleich hoch sind (mindestens einer je Seite). */
-  function schnitt(hoehen) {
-    const gesamt = hoehen.reduce((x, y) => x + y, 0);
-    let links = 0;
-    let best = 1;
-    let abstand = Infinity;
-    for (let k = 1; k < hoehen.length; k++) {
-      links += hoehen[k - 1];
-      const d = Math.abs(links - (gesamt - links));
-      if (d < abstand) { abstand = d; best = k; }
+  /**
+   * Teile der Reihe nach auf `spalten` Spalten (2 oder 3) verteilen, so dass die höchste Spalte möglichst niedrig bleibt
+   * (jede Spalte bekommt mindestens einen Teil). Liefert die Grenzen: z. B. [2, 5] heißt Teile 0–1, 2–4 und ab 5.
+   * Weniger Teile als Spalten: so viele Spalten wie Teile.
+   */
+  function schnitte(hoehen, spalten) {
+    const n = hoehen.length;
+    const k = Math.max(1, Math.min(spalten === 3 ? 3 : 2, n));
+    if (k === 1) return [];
+    const summe = (von, bis) => hoehen.slice(von, bis).reduce((x, y) => x + y, 0);
+    let best = null;
+    let hoch = Infinity;
+    for (let i = 1; i < n; i++) {
+      if (k === 2) {
+        const h2 = Math.max(summe(0, i), summe(i, n));
+        if (h2 < hoch) { hoch = h2; best = [i]; }
+      } else {
+        for (let j = i + 1; j < n; j++) {
+          const h3 = Math.max(summe(0, i), summe(i, j), summe(j, n));
+          if (h3 < hoch) { hoch = h3; best = [i, j]; }
+        }
+      }
     }
-    return best;
+    return best || [];
   }
-  S.H.spaltenSchnitt = schnitt;
+  S.H.spaltenSchnitte = schnitte;
 
-  function ordnen(ziel) {
+  function ordnen(ziel, dreiErlaubt) {
     if (!ziel || ziel.querySelector(':scope > .breit-raster')) return;
     const t = teilen(Array.from(ziel.children));
     if (t.teile.length < 2) return;
     const hoehen = t.teile.map((teil) => teil.reduce((x, e) => x + e.getBoundingClientRect().height, 0));
-    const k = schnitt(hoehen);
+    // Drei Spalten nur auf Start und in den Zahlen (die Kunden haben zu wenig Abschnitte dafür, Codex v58)
+    const grenzen = schnitte(hoehen, dreiErlaubt && mqGross && mqGross.matches ? 3 : 2);
     const spalte = (liste) => h('div', { class: 'breit-spalte' }, liste.map((teil) => h('div', { class: 'breit-block' }, teil)));
-    ziel.append(h('div', { class: 'breit-raster' }, spalte(t.teile.slice(0, k)), spalte(t.teile.slice(k))));
+    const raender = [0].concat(grenzen, [t.teile.length]);
+    ziel.append(h('div', { class: 'breit-raster' + (grenzen.length === 2 ? ' drei' : '') }, raender.slice(0, -1).map((von, i) => spalte(t.teile.slice(von, raender[i + 1])))));
   }
 
   // Nach jedem Zeichnen einer Ansicht neu ordnen (die Ansichten bauen ihren Inhalt jedes Mal flach neu auf)
@@ -74,7 +91,7 @@
     if (typeof zeichnen !== 'function') return;
     S.ansichten[name] = function () {
       const r = zeichnen.apply(this, arguments);
-      if (S.istBreit()) ordnen(S.el(ZIELE[name]));
+      if (S.istBreit()) ordnen(S.el(ZIELE[name]), name !== 'kunden');
       return r;
     };
   });
@@ -88,7 +105,10 @@
       if (!S.zustand || !S.zustand.daten) return;
       Object.keys(ZIELE).forEach((name) => { if (typeof S.ansichten[name] === 'function') S.ansichten[name](); });
     };
-    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', wechsel);
-    else if (typeof mq.addListener === 'function') mq.addListener(wechsel);
+    [mq, mqGross].forEach((m) => {
+      if (!m) return;
+      if (typeof m.addEventListener === 'function') m.addEventListener('change', wechsel);
+      else if (typeof m.addListener === 'function') m.addListener(wechsel);
+    });
   }
 })();

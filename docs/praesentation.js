@@ -41,10 +41,29 @@
   const raetsel = (f) => { if (f) f.dataset.raetsel = 'ja'; return f; };
   /** Zeile unter der Zahl, die erst mit der Auflösung erscheint (sie verriete die Zahl). */
   const geheim = (...kinder) => { const e = unter(kinder); e.classList.add('geheim'); return e; };
-  /** Steht nur da, solange die Zahl verhüllt ist. */
-  const tipp = () => h('p', { class: 'praes-unter praes-tipp', text: 'Was schätzt ihr?' });
-  /** Zwei Spalten: links die große Zahl mit Text, rechts die Grafik. */
-  const zwei = (links, rechts) => h('div', { class: 'praes-zwei' }, h('div', { class: 'praes-links-teil' }, links), h('div', { class: 'praes-grafik' }, rechts));
+
+  /**
+   * Die Jahre als Säulen unter der großen Zahl (seit v58, Mark: der Vergleichswert aus dem Vorjahr soll präsenter sein,
+   * gern mit einem Graphen): höchstens vier Jahre bis `jahr`, jede Säule mit ihrem Wert darüber. Solange die Zahl verhüllt
+   * ist, stehen nur die Jahre davor da, in einem eigenen Maßstab (`--vor`), damit ihre Höhe die verhüllte Zahl nicht
+   * verrät; bei der Auflösung wächst die Säule des Jahres, die anderen stellen sich auf den gemeinsamen Maßstab ein.
+   * Mit einem Wert unter 0 (Verlust) oder nur einem Jahr null.
+   */
+  function jahresSaeulen(liste, jahr, feld, text, titel) {
+    const l = liste.filter((x) => x.jahr <= jahr && istZahl(x[feld])).slice(-4);
+    if (l.length < 2 || l[l.length - 1].jahr !== jahr || l.some((x) => x[feld] < 0)) return null;
+    const hoch = Math.max.apply(null, l.map((x) => x[feld]));
+    const vorHoch = Math.max.apply(null, l.slice(0, -1).map((x) => x[feld]));
+    if (!(hoch > 0)) return null;
+    return h('div', { class: 'praes-jahre-bild', role: 'img', 'aria-label': titel + ' je Jahr: ' + l.map((x) => x.jahr + ' ' + text(x[feld])).join(', ') },
+      l.map((x) => {
+        const b = h('i', {});
+        b.style.height = ((x[feld] / hoch) * 100).toFixed(1) + '%';
+        b.style.setProperty('--vor', (vorHoch > 0 ? (x[feld] / vorHoch) * 62 : 0).toFixed(1) + '%');
+        return h('div', { class: 'praes-jahr-saeule' + (x.jahr === jahr ? ' aktuell' : '') },
+          h('span', { class: 'praes-jahr-wert', text: text(x[feld]) }), h('div', { class: 'praes-jahr-bahn' }, b), h('span', { class: 'praes-jahr-name', text: String(x.jahr) }));
+      }));
+  }
 
   /** „+12 % zu 2025“ in Grün bzw. Rot; ohne Vergleich null. */
   function trend(p, jahrDavor, bis) {
@@ -68,13 +87,6 @@
         h('span', { class: 'praes-name' }, r.nr ? h('span', { class: 'praes-nr', text: String(r.nr) }) : null, r.name),
         h('span', { class: 'praes-strich' }, balken(r.klasse, hoch > 0 ? (Math.abs(r.wert) / hoch) * 100 : 0, false, i)),
         h('span', { class: 'praes-menge' }, r.text, r.zusatz || null))));
-  }
-
-  /** Die Jahre nebeneinander (Flaschen oder Umsatz): das gezeigte Jahr hervorgehoben. */
-  function jahreReihen(d, feld, einheit) {
-    if (d.reihe.length < 2) return null;
-    return reihen(d.reihe.map((x) => ({ name: String(x.jahr), wert: x[feld], text: zahl(x[feld]) + (einheit ? ' ' + einheit : ''), klasse: x.jahr === d.jahr ? 'hell' : '', geheim: x.jahr === d.jahr })),
-      (feld === 'umsatz' ? 'Umsatz' : 'Flaschen') + ' je Jahr');
   }
 
   /** Monate: je Monat zwei Säulen (Vorjahr blass, dieses Jahr), der beste Monat hervorgehoben. */
@@ -128,12 +140,15 @@
   }
 
   /** Gewinn je Jahr als Säulen über und unter der Nulllinie (Verlust nach unten, rot). */
-  function gewinnJahre(d) {
+  function gewinnJahre(d, vorab) {
     const liste = d.gewinne;
     if (liste.length < 2) return null;
-    const plus = Math.max.apply(null, liste.map((x) => Math.max(0, x.gewinn)).concat([0]));
-    const minus = Math.max.apply(null, liste.map((x) => Math.max(0, -x.gewinn)).concat([0]));
-    if (!(plus + minus > 0)) return null;
+    // `vorab` (seit v58, Codex): das Bild für die verhüllte Folie, ohne die Säule des Jahres und im Maßstab der Jahre davor,
+    // damit weder Nulllinie noch Säulenhöhen den verhüllten Gewinn verraten
+    const mass = vorab ? liste.filter((x) => x.jahr !== d.jahr) : liste;
+    let plus = Math.max.apply(null, mass.map((x) => Math.max(0, x.gewinn)).concat([0]));
+    const minus = Math.max.apply(null, mass.map((x) => Math.max(0, -x.gewinn)).concat([0]));
+    if (!(plus + minus > 0)) { if (!vorab) return null; plus = 1; }
     const B = 600;
     const HOEHE = 380;
     const oben = 50;
@@ -142,7 +157,7 @@
     const null0 = oben + raum * (plus / (plus + minus));
     const breit = Math.max(8, Math.min(120, ((B - 40) / liste.length) * 0.62));
     const schritt = (B - 40) / liste.length;
-    return s('svg', { class: 'praes-gewinnbild', viewBox: '0 0 ' + B + ' ' + HOEHE, role: 'img',
+    return s('svg', vorab ? { class: 'praes-gewinnbild vorab', viewBox: '0 0 ' + B + ' ' + HOEHE, 'aria-hidden': 'true' } : { class: 'praes-gewinnbild', viewBox: '0 0 ' + B + ' ' + HOEHE, role: 'img',
       'aria-label': 'Gewinn je Jahr: ' + liste.map((x) => x.jahr + ' ' + H.euroFormat(x.gewinn)).join(', ') },
     s('line', { class: 'praes-gitter null', x1: 10, x2: B - 10, y1: null0.toFixed(1), y2: null0.toFixed(1) }),
     liste.map((x, i) => {
@@ -151,10 +166,11 @@
       const rect = s('rect', { class: 'praes-rect' + (x.gewinn < 0 ? ' minus' : '') + (x.jahr === d.jahr ? ' hell geheim' : ''), x: links.toFixed(1), width: breit.toFixed(1),
         y: (x.gewinn < 0 ? null0 : null0 - hoehe).toFixed(1), height: Math.max(2, hoehe).toFixed(1), rx: 8 });
       rect.style.setProperty('--i', String(i));
+      const jahrText = s('text', { class: 'praes-achse jahr', x: (links + breit / 2).toFixed(1), y: HOEHE - 8, 'text-anchor': 'middle', text: String(x.jahr) + (x.fertig ? '' : '*') });
+      if (vorab && x.jahr === d.jahr) return [jahrText];
       return [rect,
         s('text', { class: 'praes-achse wert' + (x.gewinn < 0 ? ' minus' : '') + (x.jahr === d.jahr ? ' geheim' : ''), x: (links + breit / 2).toFixed(1), y: (x.gewinn < 0 ? null0 + hoehe + 26 : null0 - hoehe - 12).toFixed(1),
-          'text-anchor': 'middle', text: H.euroFormat(x.gewinn) }),
-        s('text', { class: 'praes-achse jahr', x: (links + breit / 2).toFixed(1), y: HOEHE - 8, 'text-anchor': 'middle', text: String(x.jahr) + (x.fertig ? '' : '*') })];
+          'text-anchor': 'middle', text: H.euroFormat(x.gewinn) }), jahrText];
     }));
   }
 
@@ -173,33 +189,38 @@
     const kunden = rang(d.kunden, 5, false);
     const vortext = v ? 'Veränderung zu ' + v.jahr + (d.laeuft && v.bis ? ', gleiche Monate' : '') : '';
     const sternchen = d.gewinne.some((x) => !x.fertig);
+    const ganzJahre = g && d.gewinne.length > 1 ? gewinnJahre(d) : null;
+    // Zwei Bilder übereinander: verhüllt das der Jahre davor, aufgelöst das ganze
+    const bildJahre = ganzJahre ? h('div', { class: 'praes-gewinn-huelle' }, gewinnJahre(d, true), ganzJahre) : null;
     return [
       folie('praes-titel',
         h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }),
         h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Jahresrückblick' }), ' ' + d.jahr),
         unter(d.laeuft ? 'Stand ' + H.datumText(d.heute) : 'Das ganze Jahr'),
         jahrWahl),
-      su ? raetsel(folie('praes-flaschen', zwei([label('Verkaufte Flaschen ' + d.jahr), gross(su.flaschen), tipp(),
+      su ? raetsel(folie('praes-flaschen praes-mitte', label('Verkaufte Flaschen ' + d.jahr), gross(su.flaschen),
         geheim(v ? trend(v.flaschen, v.jahr, d.laeuft ? v.bis : null) : null),
-        geheim(zahl(su.bestellungen) + (su.bestellungen === 1 ? ' Bestellung von ' : ' Bestellungen von ') + zahl(su.kunden) + (su.kunden === 1 ? ' Kunde' : ' Kunden'))],
-      jahreReihen(d, 'flaschen', '')))) : null,
-      su ? raetsel(folie('praes-umsatz', zwei([label('Umsatz ' + d.jahr), gross(su.umsatz, '€'), tipp(),
+        jahresSaeulen(d.reihe, d.jahr, 'flaschen', (x) => zahl(x), 'Flaschen'))) : null,
+      su ? raetsel(folie('praes-umsatz praes-mitte', label('Umsatz ' + d.jahr), gross(su.umsatz, '€'),
         geheim(v ? trend(v.umsatz, v.jahr, d.laeuft ? v.bis : null) : null),
-        istZahl(su.proFlasche) ? geheim('Im Schnitt ' + H.zahlFormat(su.proFlasche, 2) + ' € pro Flasche, netto mit Pfand') : null],
-      jahreReihen(d, 'umsatz', '€')))) : null,
+        jahresSaeulen(d.reihe, d.jahr, 'umsatz', (x) => H.euroFormat(x), 'Umsatz'))) : null,
       monatsFolie(d),
       verlaufFolie(d),
-      g ? raetsel(folie('praes-gewinn', zwei([label('Gewinn ' + d.jahr + (g.unvollstaendig ? ', unvollständig' : g.fertig ? '' : ', vorläufig')), gross(g.gewinn, '€', g.gewinn < 0 ? 'praes-minus' : ''), tipp(),
-        istZahl(g.einnahmen) && istZahl(g.kosten) && g.einnahmen > 0 ? reihen([
-          { name: 'Einnahmen', wert: g.einnahmen, text: H.euroFormat(g.einnahmen), klasse: 'hell', geheim: true },
-          { name: 'Kosten', wert: Math.max(0, g.kosten), text: H.euroFormat(g.kosten), klasse: '', geheim: true }], 'Einnahmen und Kosten') : null],
-      [gewinnJahre(d), sternchen && d.gewinne.length > 1 ? h('p', { class: 'praes-fussnote', text: '* vorläufig' }) : null]))) : null,
+      g ? raetsel(folie('praes-gewinn praes-mitte', label('Gewinn ' + d.jahr + (g.unvollstaendig ? ', unvollständig' : g.fertig ? '' : ', vorläufig')),
+        gross(g.gewinn, '€', g.gewinn < 0 ? 'praes-minus' : ''),
+        // Die Jahre als Säulen, auch unter der Nulllinie; die Säule des Jahres erscheint erst mit der Auflösung
+        bildJahre, bildJahre && sternchen ? h('p', { class: 'praes-fussnote', text: '* vorläufig' }) : null)) : null,
+      g && istZahl(g.einnahmen) && istZahl(g.kosten) && g.einnahmen > 0 ? folie('praes-geld', label('Einnahmen und Kosten ' + d.jahr), reihen([
+        { name: 'Einnahmen', wert: g.einnahmen, text: H.euroFormat(g.einnahmen), klasse: 'hell' },
+        { name: 'Kosten', wert: Math.max(0, g.kosten), text: H.euroFormat(g.kosten), klasse: '' },
+        { name: 'Gewinn', wert: Math.abs(g.gewinn), text: H.euroFormat(g.gewinn), klasse: g.gewinn < 0 ? 'rot' : '' }], 'Einnahmen, Kosten und Gewinn')) : null,
       d.kategorien.length ? folie('praes-kosten', label('Wohin das Geld geht ' + d.jahr),
         reihen(d.kategorien.map((x, i) => ({ name: x.name || 'Ohne Namen', wert: x.netto, text: H.euroFormat(x.netto), klasse: i === 0 ? 'hell' : '' })), 'Sonstige Kosten nach Kategorie'),
         unter('Sonstige Kosten, die größten Posten')) : null,
       kanaele.length ? folie('praes-kanaele', label('Wo wir verkaufen'), reihen(kanaele, 'Kanäle nach Flaschen'), vortext ? unter('Anteil an den Flaschen, daneben die ' + vortext) : null) : null,
       kunden.length ? folie('praes-kunden', label('Unsere größten Kunden ' + d.jahr), reihen(kunden, 'Kunden nach Flaschen'), vortext ? unter('Flaschen, daneben die ' + vortext) : null) : null,
-      istZahl(d.bestand) ? raetsel(folie('praes-lager', label('Im Lager'), gross(d.bestand, 'Flaschen'), tipp(), unter('Stand ' + H.datumText(d.heute)))) : null,
+      // Der Bestand steht gleich da (Mark: hier braucht es kein Raten)
+      istZahl(d.bestand) ? folie('praes-lager praes-mitte', label('Im Lager'), gross(d.bestand, 'Flaschen'), unter('Stand ' + H.datumText(d.heute))) : null,
       folie('praes-ende', h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }), h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Trink' }), ' SATE!'), unter('Danke.')),
     ].filter(Boolean);
   }
@@ -250,7 +271,7 @@
       f.setAttribute('aria-hidden', da ? 'false' : 'true');
       f.inert = !da; // Knöpfe einer ausgeblendeten Folie (Jahreswahl) sind nicht erreichbar (Codex v54)
       // Solange verhüllt, lesen Vorleser weder die wechselnden Ziffern noch das, was die Zahl verriete
-      f.querySelectorAll('.praes-zahl, .geheim, .praes-rang, svg').forEach((e) => { if (zu) e.setAttribute('aria-hidden', 'true'); else if (!e.classList.contains('praes-rauch')) e.removeAttribute('aria-hidden'); });
+      f.querySelectorAll('.praes-zahl, .geheim, .praes-rang, .praes-jahre-bild, svg').forEach((e) => { if (zu) e.setAttribute('aria-hidden', 'true'); else if (!e.classList.contains('praes-rauch') && !e.classList.contains('vorab')) e.removeAttribute('aria-hidden'); });
     });
     if (!wurzel.contains(document.activeElement) || (document.activeElement.closest && document.activeElement.closest('.praes-folie:not(.aktiv)'))) wurzel.focus({ preventScroll: true });
     wurzel.querySelectorAll('.praes-punkt').forEach((p, i) => p.classList.toggle('aktiv', i === stelle));
