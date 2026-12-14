@@ -518,13 +518,13 @@
         unter('Sonstige Kosten, die größten Posten')) : null,
       // Der Bestand steht gleich da (Mark: hier braucht es kein Raten)
       istZahl(d.bestand) ? folie('praes-lager praes-mitte', label('Im Lager'), gross(d.bestand, 'Flaschen'), unter('Stand ' + H.datumText(d.heute))) : null,
-      mitRunde ? folie('praes-bestenliste', label('Bestenliste'), h('div', { class: 'praes-bestliste' }),
-        unter('Bis zu 100 Punkte je Frage: je näher an der Lösung, desto mehr')) : null,
-      // Wer gewonnen hat, groß mit Pokal und Konfetti (seit v61); füllt rundeZeichnen, das Konfetti startet gehe()
+      // Wer gewonnen hat, groß mit Pokal und Konfetti (seit v61); seit v63 vor der Bestenliste (Mark: sonst ist die Spannung weg); füllt rundeZeichnen, das Konfetti startet gehe()
       mitRunde ? folie('praes-sieger', h('p', { class: 'praes-pokal', 'aria-hidden': 'true', text: '🏆' }),
         h('p', { class: 'praes-label praes-siegertitel', text: 'Gewonnen hat' }),
         h('h1', { class: 'praes-haupt praes-siegername' }), h('p', { class: 'praes-unter praes-siegerpunkte' }),
         h('div', { class: 'praes-konfetti', 'aria-hidden': 'true' })) : null,
+      mitRunde ? folie('praes-bestenliste', label('Bestenliste'), h('div', { class: 'praes-bestliste' }),
+        unter('Bis zu 100 Punkte je Frage: je näher an der Lösung, desto mehr')) : null,
       folie('praes-ende', h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }), h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Trink' }), ' SATE!'), unter('Danke.')),
     ).filter(Boolean);
   }

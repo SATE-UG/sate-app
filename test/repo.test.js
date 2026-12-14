@@ -938,7 +938,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
   assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
-  assert.match(sw, /const VERSION = 'v62';/);
+  assert.match(sw, /const VERSION = 'v63';/);
 });
 
 test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur das Tipp-Feld; die Runde endet mit der Präsentation', () => {
@@ -979,6 +979,8 @@ test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur 
   // Seit v61 (Mark: „den Gewinner mehr hervorheben … Pokal oder Tröten-Smiley“): Sieger-Folie mit Pokal und Konfetti;
   // die Handys sehen Bestenliste und Sieger erst, wenn die Folie sie zeigt (Finale)
   assert.match(praes, /mitRunde \? folie\('praes-sieger', h\('p', \{ class: 'praes-pokal', 'aria-hidden': 'true', text: '🏆' \}\),/);
+  // Seit v63 (Mark): erst der Sieger, dann die Bestenliste (sonst ist die Spannung weg)
+  assert.ok(praes.indexOf("mitRunde ? folie('praes-sieger'") < praes.indexOf("mitRunde ? folie('praes-bestenliste'"), 'Sieger-Folie steht vor der Bestenliste');
   assert.match(praes, /\(f\.classList\.contains\('praes-bestenliste'\) \|\| f\.classList\.contains\('praes-sieger'\)\) && !rundeStand\(\)\.finale\) \{\s*p = S\.runde\.finale\(\);/);
   assert.match(praes, /if \(ruhig\(\)\) \{ e\.replaceChildren\(\); return; \}/, 'kein Konfetti bei „Bewegung reduzieren“');
   assert.match(runde, /if \(r\.finale\) return finale\(r\);/);
