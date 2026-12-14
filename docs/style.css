@@ -2095,7 +2095,7 @@ body.runde-laeuft { overflow: hidden; }
 .runde-liste li { animation: runde-hoch 0.5s var(--sanft) both; animation-delay: calc(1.5s + var(--i, 0) * 0.12s); }
 .runde-platz { transition: opacity 0.3s ease; }
 @media (prefers-reduced-motion: reduce) {
-  .runde, .runde-mitte > *, .runde-liste li { animation: none; }
+  .runde, .runde-mitte > *, .runde-liste li, .runde-wahl .chip, .runde-wahl .chip[aria-pressed="true"], .runde-cent { animation: none; }
 }
 .runde { position: fixed; inset: 0; z-index: 280; display: flex; flex-direction: column; align-items: center; text-align: center;
   padding: calc(env(safe-area-inset-top) + 28px) calc(24px + env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 22px) calc(24px + env(safe-area-inset-left));
@@ -2118,6 +2118,20 @@ body.runde-laeuft { overflow: hidden; }
 .runde-feld { width: 100%; min-width: 0; flex: 1; height: 84px; padding: 0 12px; border-radius: 22px; text-align: center; font-size: 46px; font-weight: 700;
   letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .runde-vorzeichen { display: flex; gap: 8px; }
+/* Frage in Cent: Unter dem Feld steht mit, wie viel Euro der Tipp ist */
+.runde-cent { min-height: 22px; font-size: 16px; font-weight: 600; color: var(--akzent); }
+/* Frage mit Auswahl (seit v60): Raster zum Antippen, drei Spalten, die Chips kommen nacheinander herein */
+.runde-wahl { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.runde-wahl .chip { width: 100%; min-height: 52px; padding: 0 6px; font-size: 16px; animation: runde-feder 0.45s var(--feder) both; animation-delay: calc(var(--i, 0) * 0.035s); }
+.runde-wort { font-size: clamp(44px, 14vw, 80px); letter-spacing: -0.02em; }
+/* Antippen federt: Der gewählte Monat springt kurz auf, die Umrechnung in Euro blendet beim ersten Tippen ein */
+.runde-wahl .chip[aria-pressed="true"] { animation: runde-wahl 0.35s var(--feder) both; }
+@keyframes runde-wahl { 0% { transform: scale(0.9); } 60% { transform: scale(1.07); } 100% { transform: none; } }
+.runde-cent { animation: runde-hoch 0.4s var(--sanft) both; }
+/* steht hinter den Regeln oben, sonst gewännen sie gegen „Bewegung reduzieren“ (Codex v60) */
+@media (prefers-reduced-motion: reduce) {
+  .runde-wahl .chip, .runde-wahl .chip[aria-pressed="true"], .runde-cent { animation: none; }
+}
 .runde .knopf { max-width: 420px; }
 .runde-fuss { flex: none; width: 100%; max-width: 420px; }
 .runde-platz { min-height: 22px; margin: 0 0 10px; font-size: 15px; font-weight: 600; }
@@ -2158,6 +2172,24 @@ body.runde-laeuft { overflow: hidden; }
 .praes-folie.verdeckt .praes-jahr-saeule.aktuell .praes-jahr-bahn i { height: 0 !important; min-height: 0; transition: none; }
 .praes-folie.verdeckt .praes-jahr-saeule.aktuell .praes-jahr-wert { opacity: 0; transition: none; }
 .praes-strich i.rot { background: var(--rot); }
+/* „Welcher Monat war der beste?“ (seit v60): das Wort unter dem Rauch, darunter die Monate. Verhüllt stehen alle Säulen
+   gleich hoch und grau da (keine Höhe, keine Farbe verrät etwas); bei der Auflösung wachsen sie auf ihre echte Höhe, der
+   beste Monat leuchtet auf, und mit Tipprunde erscheint über jedem Monat, wer ihn getippt hat */
+.praes-mitte .praes-zahl.praes-wort { font-size: clamp(64px, 9.5vw, 190px); letter-spacing: -0.035em; }
+.praes-dreh { display: inline-block; transition: filter 0.9s ease, opacity 0.7s ease; }
+.praes-folie.verdeckt .praes-dreh { filter: blur(0.2em); opacity: 0.3; transition: none; }
+.praes-ratebild { width: min(1100px, 82vw); height: 30vh; margin-top: 2.5vh; }
+.praes-ratebild .praes-wachs.hoch { transition: transform 0.9s var(--sanft), height 1.2s var(--sanft) 0.5s, background-color 0.8s ease 1.3s; }
+.praes-folie.verdeckt .praes-ratebild .praes-wachs.hoch { height: 55% !important; transition: transform 0.9s var(--sanft); }
+.praes-folie.verdeckt .praes-ratebild .praes-saeule.beste .praes-paar i { background: rgba(255, 255, 255, 0.34); transition: none; }
+.praes-folie.verdeckt .praes-ratebild .praes-saeule.beste .praes-monat { color: var(--leise); font-weight: 400; }
+.praes-folie.offen .praes-ratebild .praes-saeule.beste .praes-paar i { animation: praes-leuchten 1.4s ease 1.6s both; }
+@keyframes praes-leuchten { 0% { box-shadow: 0 0 0 rgba(94, 181, 255, 0); } 40% { box-shadow: 0 0 46px rgba(94, 181, 255, 0.85); } 100% { box-shadow: 0 0 18px rgba(94, 181, 255, 0.35); } }
+.praes-stimmen { min-height: 1.5em; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
+.praes-stimme { max-width: 100%; padding: 0.2em 0.6em; border-radius: 99px; background: rgba(255, 255, 255, 0.12); font-size: clamp(11px, 1.15vw, 18px); font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: praes-dazu 0.5s var(--feder) 1.9s both; }
+.praes-saeule.beste .praes-stimme { background: var(--akzent); color: #000000; }
+.praes-klein { margin: 2vh 0 0; font-size: clamp(13px, 1.3vw, 20px); color: var(--leise); }
 /* Tipprunde auf den Folien (seit v59): Start und wer dabei ist auf der ersten Folie, wer getippt hat unter der verhüllten
    Zahl (steht an der Stelle der Zeile, die erst mit der Auflösung kommt), danach die Tipps und am Ende die Bestenliste */
 .praes-mitraten { display: flex; flex-direction: column; align-items: center; gap: 2vh; margin-top: 5vh; min-height: 44px; }
@@ -2267,7 +2299,8 @@ body.runde-laeuft { overflow: hidden; }
   .praes-folie, .praes-folie > *, .praes-links-teil > *, .praes-grafik > *, .praes-wachs, .praes-rect, .praes-linie, .praes-punkt-ende { transition: none; }
   .praes-folie > *, .praes-links-teil > *, .praes-grafik > *, .praes-wachs, .praes-wachs.hoch, .praes-rect { transform: none; opacity: 1; }
   .praes-linie { stroke-dashoffset: 0; } .praes-linie.davor, .praes-punkt-ende { opacity: 1; }
-  .praes-rauch, .praes-rauch i, .praes-zaehl, .praes-einheit, .geheim, .praes-reihe .praes-menge, .praes-jahr-bahn i, .praes-jahr-wert, .praes-person, .praes-puls, .praes-trend, .praes-reihe.sieger .praes-name { transition: none; animation: none; }
+  .praes-rauch, .praes-rauch i, .praes-zaehl, .praes-einheit, .geheim, .praes-reihe .praes-menge, .praes-jahr-bahn i, .praes-jahr-wert, .praes-person, .praes-puls, .praes-trend, .praes-reihe.sieger .praes-name, .praes-dreh, .praes-stimme,
+  .praes-ratebild .praes-wachs.hoch, .praes-folie.offen .praes-ratebild .praes-saeule.beste .praes-paar i { transition: none; animation: none; }
   .praes-folie.aktiv.praes-tipps .praes-reihe, .praes-folie.aktiv.praes-bestenliste .praes-reihe { animation: none; opacity: 1; }
   .praes-folie.offen[data-raetsel] .praes-zahl { animation: none; }
   .praes-folie.verdeckt .praes-rauch { transition: none; }

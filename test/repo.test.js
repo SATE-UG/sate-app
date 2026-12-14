@@ -918,7 +918,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /if \(folien\[stelle\]\.classList\.contains\('verdeckt'\)\) gehe\(stelle, false\);\s*else if \(stelle < folien\.length - 1\) gehe\(stelle \+ 1, true\);/);
   assert.match(praes, /function zurueck\(\) \{\s*if \(stelle > 0\) gehe\(stelle - 1, false\);/);
   assert.match(praes, /const wuerfeln = \(\) => ziele\.forEach\(\(e\) => \{ e\.textContent = zahl\(1000 \+ Math\.floor\(Math\.random\(\) \* 9000\)\); \}\);/, 'unter dem Rauch steht nie die echte Zahl');
-  assert.strictEqual((praes.match(/^      quiz\(/gm) || []).length, 4, 'Flaschen, Umsatz, Kunden, Gewinn (das Lager steht seit v58 gleich da)');
+  assert.strictEqual((praes.match(/^      quiz\(/gm) || []).length, 8, 'Flaschen, Umsatz, bester Monat, Flaschen im Monat, Preis, Kunden, neue Kunden, Gewinn (das Lager steht seit v58 gleich da)');
   // Seit v58 (Mark): Zahl mittig und größer, darunter die Jahre als Säulen (ohne Kacheln, ohne „Was schätzt ihr?“);
   // verhüllt stehen nur die Jahre davor in eigenem Maßstab, die Säule des Jahres wächst bei der Auflösung
   assert.match(praes, /function jahresSaeulen\(liste, jahr, feld, text, titel\) \{/);
@@ -933,12 +933,12 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   // Codex v56: Balkenlängen und Vorlese-Texte verraten die Zahl nicht; eine verlassene Folie bleibt verhüllt
   assert.match(css, /\.praes-folie\.verdeckt \.praes-rang \.praes-wachs \{ transform: scaleX\(0\); transition: none; \}/);
   assert.match(praes, /if \(da\) f\.classList\.toggle\('verdeckt', zu\);/);
-  assert.match(praes, /f\.querySelectorAll\('\.praes-zahl, \.geheim, \.praes-rang, \.praes-jahre-bild, svg'\)/);
+  assert.match(praes, /f\.querySelectorAll\('\.praes-zahl, \.geheim, \.praes-rang, \.praes-jahre-bild, \.praes-ratebild, svg'\)/);
   // Seit v57: Kommt ein neuer Stand, während die Präsentation läuft, ziehen die Folien nach (sonst stünde der gespeicherte alte Stand da)
   assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
   assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
-  assert.match(sw, /const VERSION = 'v59';/);
+  assert.match(sw, /const VERSION = 'v60';/);
 });
 
 test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur das Tipp-Feld; die Runde endet mit der Präsentation', () => {
@@ -971,7 +971,23 @@ test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur 
   assert.doesNotMatch(runde, /[·•]/, 'keine Trennpunkte');
   // Präsentation: Start nur per Knopf, die Lösungen kommen aus den gebauten Folien, Ende mit der Präsentation
   assert.match(praes, /const e = await S\.runde\.starten\('Jahresrückblick ' \+ gezeigt, fragen\);/);
-  assert.match(praes, /fragen\.push\(\{ id: id, titel: titel, einheit: einheit \|\| '', vorzeichen: !!vorzeichen, loesung: Math\.round\(loesung\) \}\);/);
+  assert.match(praes, /const frage = \{ id: id, titel: titel, einheit: einheit \|\| '', vorzeichen: !!vorzeichen, loesung: Math\.round\(loesung\) \};/);
+  // Seit v60 (Mark): bester Monat zum Antippen (vor seinen Flaschen), Preis pro Flasche in Cent, neue Kunden
+  assert.match(praes, /quiz\(bm \? rateMonatFolie\(d, bm, getippt\('monat'\)\) : null, 'monat', 'Welcher Monat war der beste\?', '', bm \? bm\.index : 0, false, bm \? bm\.namen : null, bm \? bm\.auch : null\),\s*quiz\(bm \? folie\('praes-monatflaschen praes-mitte'/);
+  // Gleichstand zweier Monate: beide zählen als richtig (Codex v60)
+  assert.match(praes, /const auch = werte\.map\(\(w, i\) => \(w === top && i !== index \? i : -1\)\)\.filter\(\(i\) => i >= 0\);/);
+  assert.match(praes, /const preis = su && istZahl\(su\.proFlasche\) && su\.proFlasche > 0 \? Math\.round\(su\.proFlasche \* 100\) : null;/);
+  assert.match(praes, /quiz\(v \? folie\('praes-neuzahl praes-mitte', label\('Neue Kunden ' \+ d\.jahr\), gross\(neue\.length\)/);
+  // Verhüllt verrät die Monats-Folie nichts: alle Säulen gleich hoch und grau, das Wort wechselt zufällig
+  assert.match(css, /\.praes-folie\.verdeckt \.praes-ratebild \.praes-wachs\.hoch \{ height: 55% !important;/);
+  assert.match(css, /\.praes-folie\.verdeckt \.praes-ratebild \.praes-saeule\.beste \.praes-paar i \{ background: rgba\(255, 255, 255, 0\.34\); transition: none; \}/);
+  assert.match(praes, /const wechseln = \(\) => \{ wort\.textContent = wahl\[Math\.floor\(Math\.random\(\) \* wahl\.length\)\] \|\| ''; \};/);
+  // Handy: Auswahl zum Antippen, gesendet wird die Nummer der Option
+  assert.match(runde, /function wahlFeld\(f\) \{/);
+  // Frage in Cent: eindeutig (Mark), der Titel sagt Cent, unter dem Feld steht beim Tippen der Betrag in Euro
+  assert.match(runde, /if \(cent\) cent\.textContent = z === null \? 'Bitte in Cent eingeben: 150 steht für 1,50 €' : zahl\(z\) \+ ' Cent sind ' \+ H\.zahlFormat\(z \/ 100, 2\) \+ ' €';/);
+  assert.match(praes, /label\('Cent pro Flasche im Schnitt ' \+ d\.jahr\), gross\(preis, 'Cent'\)/);
+  assert.match(runde, /if \(wahl !== null\) tippSenden\(f, null, false, wahl\);/);
   assert.match(praes, /if \(S\.runde\) \{ S\.runde\.hoeren\(null\); if \(eigene && leitet\(\)\) S\.runde\.beenden\(\); \}/);
   assert.match(praes, /if \(leitet\(\) && !eigene && !startet\) \{ S\.runde\.beenden\(\); return; \}/, 'eine alte eigene Runde wird beendet');
   // verhüllt = offen für Tipps, aufgedeckt = aufgelöst; eine aufgelöste Frage wird nicht wieder verhüllt
@@ -1001,7 +1017,7 @@ test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur 
   assert.match(app, /if \(S\.runde && S\.runde\.istGast\(\)\) return true;/);
   assert.match(app, /if \(S\.runde && S\.runde\.istGast\(\)\) \{ Z\.verlaufLaedt = false; return; \}/);
   // Ein Tipp, der nicht ankam, bleibt im Feld stehen
-  assert.match(runde, /entwurf = \{ frage: frage\.id, text: feld\.value, minus: minus \};/);
+  assert.match(runde, /entwurf = typeof wahl === 'number' \? \{ frage: frage\.id, wahl: wahl \} : \{ frage: frage\.id, text: feld\.value, minus: minus \};/);
   assert.match(praes, /const zu = da && !!verhuellt && f\.dataset\.raetsel === 'ja' && !schonAuf;/);
   assert.match(praes, /\|\| aufzuloesen\.indexOf\(f\.dataset\.frage\) >= 0\);/, 'was schon zu sehen war, wird nicht wieder verhüllt');
   // Ein versehentliches Esc kostet die Runde nicht

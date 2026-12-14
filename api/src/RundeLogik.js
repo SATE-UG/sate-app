@@ -11,7 +11,11 @@
  *
  * Die Runde steht als ein JSON-Text in der Skripteigenschaft `runde` (nie im Sheet):
  *   { id, leiter, titel, start, puls, dabei: [[Name, ms]], aktiv: Frage-ID oder null,
- *     fragen: [{ id, titel, einheit, vorzeichen, loesung, zustand: 'wartet' | 'offen' | 'aufgeloest', tipps: [[Name, Zahl]] }] }
+ *     fragen: [{ id, titel, einheit, vorzeichen, loesung, zustand: 'wartet' | 'offen' | 'aufgeloest', tipps: [[Name, Zahl]],
+ *       optionen? }] }
+ * Zwei Arten von Fragen: eine Zahl schätzen (Punkte nach Abstand) oder, mit `optionen` (Liste von Texten, z. B. die
+ * Monate), eine davon wählen (seit v60; `loesung` und Tipp sind dann die Nummer der Option ab 0, richtig gibt 100 Punkte;
+ * `auch` = weitere richtige Optionen bei einem Gleichstand).
  * Listen statt Objekten mit Namen als Schlüssel: Ein Name wie „constructor“ stört so nichts.
  * Sicherung gegen eine hängende Sperre: `puls` ist das letzte Lebenszeichen der Leitung. Ist es älter als
  * RUNDE_PULS_MS (Laptop zugeklappt, Tab geschlossen), gilt die Runde als beendet und alle sehen wieder ihre Zahlen.
@@ -41,6 +45,9 @@ function rundeForm_(r) {
   if (!r.dabei.every((d) => Array.isArray(d) && typeof d[0] === 'string' && rundeZahl2_(d[1]))) return false;
   return r.fragen.length > 0 && r.fragen.every((f) => f && typeof f === 'object' && typeof f.id === 'string' && typeof f.titel === 'string' &&
     typeof f.einheit === 'string' && typeof f.vorzeichen === 'boolean' && rundeZahl_(f.loesung) && RUNDE_ZUSTAENDE.indexOf(f.zustand) >= 0 &&
+    (f.optionen === undefined || (Array.isArray(f.optionen) && f.optionen.length >= 2 && f.optionen.every((o) => typeof o === 'string') &&
+      Number.isInteger(f.loesung) && f.loesung >= 0 && f.loesung < f.optionen.length &&
+      (f.auch === undefined || (Array.isArray(f.auch) && f.auch.every((n) => Number.isInteger(n) && n >= 0 && n < f.optionen.length))))) &&
     Array.isArray(f.tipps) && f.tipps.every((t) => Array.isArray(t) && typeof t[0] === 'string' && rundeZahl_(t[1])));
 }
 function rundeZahl2_(w) { return typeof w === 'number' && isFinite(w); }
@@ -60,15 +67,27 @@ function rundeLesen(eigenschaften, jetztMs) {
 
 /**
  * Punkte für einen Tipp: 100 bei einem Volltreffer, je Prozent Abstand zur Lösung ein Punkt weniger, nie unter 0.
- * Der Abstand zählt im Verhältnis zum Betrag der Lösung (mindestens 1, damit eine Lösung 0 nicht durch 0 teilt).
+ * Der Abstand zählt im Verhältnis zum Betrag der Lösung, mindestens aber zu RUNDE_KLEINSTE_BASIS (seit v60): Bei kleinen
+ * Lösungen wie „3 neue Kunden“ kostet so jede Einheit daneben 10 Punkte, statt dass schon der Nachbarwert 0 Punkte bringt.
  */
 function rundePunkte(tipp, loesung) {
-  return Math.max(0, Math.round(100 * (1 - Math.abs(tipp - loesung) / Math.max(Math.abs(loesung), 1))));
+  return Math.max(0, Math.round(100 * (1 - Math.abs(tipp - loesung) / Math.max(Math.abs(loesung), RUNDE_KLEINSTE_BASIS))));
 }
 
-/** Ergebnis einer aufgelösten Frage: [{ name, tipp, punkte, abstand }], der beste Tipp zuerst (bei Gleichstand nach Name). */
+/** Punkte für einen Tipp bei dieser Frage: bei einer Auswahl 100 für die richtige Option und sonst 0, bei einer Zahl nach Abstand. */
+function rundePunkteFrage(frage, tipp) {
+  // `auch`: weitere richtige Optionen (Gleichstand, z. B. zwei Monate mit gleich vielen Flaschen)
+  if (frage.optionen) return tipp === frage.loesung || (frage.auch || []).indexOf(tipp) >= 0 ? 100 : 0;
+  return rundePunkte(tipp, frage.loesung);
+}
+
+/**
+ * Ergebnis einer aufgelösten Frage: [{ name, tipp, punkte, abstand }], der beste Tipp zuerst (bei Gleichstand nach Name).
+ * `abstand` bei einer Auswahl: 0 = richtig, 1 = daneben.
+ */
 function rundeErgebnis(frage) {
-  return frage.tipps.map((t) => ({ name: t[0], tipp: t[1], punkte: rundePunkte(t[1], frage.loesung), abstand: Math.abs(t[1] - frage.loesung) }))
+  return frage.tipps.map((t) => ({ name: t[0], tipp: t[1], punkte: rundePunkteFrage(frage, t[1]),
+    abstand: frage.optionen ? (rundePunkteFrage(frage, t[1]) === 100 ? 0 : 1) : Math.abs(t[1] - frage.loesung) }))
     .sort((a, b) => a.abstand - b.abstand || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
@@ -87,7 +106,7 @@ function rundeRangliste(r) {
     r.fragen.forEach((f) => {
       if (f.zustand !== 'aufgeloest') return;
       const t = f.tipps.filter((x) => x[0] === n)[0];
-      if (t) { punkte += rundePunkte(t[1], f.loesung); tipps++; }
+      if (t) { punkte += rundePunkteFrage(f, t[1]); tipps++; }
     });
     return { name: n, punkte: punkte, tipps: tipps };
   }).sort((a, b) => b.punkte - a.punkte || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -120,9 +139,11 @@ function rundeSicht(r, name) {
     const mein = f.tipps.filter((t) => t[0] === name)[0];
     frage = { id: f.id, titel: f.titel, einheit: f.einheit, vorzeichen: f.vorzeichen, zustand: f.zustand,
       tipp: mein ? mein[1] : null, getippt: f.tipps.length };
+    if (f.optionen) frage.optionen = f.optionen.slice();
     if (f.zustand === 'aufgeloest') {
       frage.loesung = f.loesung;
-      frage.punkte = mein ? rundePunkte(mein[1], f.loesung) : 0;
+      if (f.auch) frage.auch = f.auch.slice(); // Gleichstand: alle richtigen Optionen
+      frage.punkte = mein ? rundePunkteFrage(f, mein[1]) : 0;
       const erg = rundeErgebnis(f);
       frage.rang = mein ? erg.map((x) => x.name).indexOf(name) + 1 : null;
     }
@@ -146,8 +167,22 @@ function rundeFragenPruefen(liste) {
     const titel = rundeText_(f.titel, RUNDE_MAX_TITEL);
     const einheit = f.einheit === undefined || f.einheit === '' ? '' : rundeText_(f.einheit, RUNDE_MAX_EINHEIT);
     if (!titel || einheit === null || !rundeZahl_(f.loesung)) return null;
+    const frage = { id: f.id, titel: titel, einheit: einheit, vorzeichen: f.vorzeichen === true, loesung: Math.round(f.loesung), zustand: 'wartet', tipps: [] };
+    if (f.optionen !== undefined) {
+      // Auswahl: 2 bis RUNDE_MAX_OPTIONEN kurze Texte, die Lösung ist die Nummer der richtigen Option
+      if (!Array.isArray(f.optionen) || f.optionen.length < 2 || f.optionen.length > RUNDE_MAX_OPTIONEN) return null;
+      const optionen = f.optionen.map((o) => rundeText_(o, RUNDE_MAX_OPTION));
+      if (optionen.some((o) => !o) || !Number.isInteger(f.loesung) || f.loesung < 0 || f.loesung >= optionen.length) return null;
+      frage.optionen = optionen;
+      if (f.auch !== undefined) {
+        if (!Array.isArray(f.auch) || f.auch.length >= optionen.length || !f.auch.every((n) => Number.isInteger(n) && n >= 0 && n < optionen.length && n !== f.loesung)) return null;
+        if (f.auch.length) frage.auch = f.auch.slice();
+      }
+      frage.einheit = '';
+      frage.vorzeichen = false;
+    }
     ids.push(f.id);
-    aus.push({ id: f.id, titel: titel, einheit: einheit, vorzeichen: f.vorzeichen === true, loesung: Math.round(f.loesung), zustand: 'wartet', tipps: [] });
+    aus.push(frage);
   }
   return aus;
 }
@@ -231,6 +266,7 @@ function rundeAktion(aktion, daten, name, u) {
       const f = rr.fragen.filter((x) => x.id === daten.frage)[0];
       if (!f || rr.aktiv !== f.id || f.zustand !== 'offen') return { fehler: 'Für diese Frage kann gerade nicht getippt werden.' };
       if (tipp < 0 && !f.vorzeichen) return { fehler: FEHLER_ANFRAGE };
+      if (f.optionen && (!Number.isInteger(daten.tipp) || tipp >= f.optionen.length)) return { fehler: FEHLER_ANFRAGE };
       const mein = f.tipps.filter((t) => t[0] === name)[0];
       if (mein) mein[1] = tipp;
       else {

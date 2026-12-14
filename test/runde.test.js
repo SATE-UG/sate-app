@@ -51,9 +51,14 @@ test('Punkte: 100 beim Volltreffer, je Prozent Abstand einer weniger, nie unter 
   // Verlust: der Abstand zählt im Verhältnis zum Betrag
   assert.strictEqual(k.rundePunkte(-450, -500), 90);
   assert.strictEqual(k.rundePunkte(500, -500), 0);
-  // Lösung 0 teilt nicht durch 0
+  // Kleine Lösungen (seit v60): jede Einheit daneben kostet 10 Punkte, eine Lösung 0 teilt nicht durch 0
   assert.strictEqual(k.rundePunkte(0, 0), 100);
-  assert.strictEqual(k.rundePunkte(1, 0), 0);
+  assert.strictEqual(k.rundePunkte(1, 0), 90);
+  assert.strictEqual(k.rundePunkte(3, 1), 80);
+  assert.strictEqual(k.rundePunkte(-2, 3), 50);
+  assert.strictEqual(k.rundePunkte(14, 3), 0);
+  assert.strictEqual(k.rundePunkte(9, 10), 90);
+  assert.strictEqual(k.rundePunkte(10, 11), 91);
 });
 
 test('Fragen prüfen: Grenzen, doppelte und kaputte Angaben', () => {
@@ -67,6 +72,55 @@ test('Fragen prüfen: Grenzen, doppelte und kaputte Angaben', () => {
     [{ id: 'a', titel: 'T', loesung: 1 }, { id: 'a', titel: 'U', loesung: 2 }],
     Array.from({ length: K.RUNDE_MAX_FRAGEN + 1 }, (x, i) => ({ id: 'f' + 'abcdefghij'[i], titel: 'T', loesung: 1 }))];
   for (const s of schlecht) assert.strictEqual(k.rundeFragenPruefen(s), null, JSON.stringify(s));
+});
+
+test('Frage mit Auswahl (v60): prüfen, tippen, 100 Punkte für die richtige Option und sonst 0', () => {
+  const MONATE = ['Januar', 'Februar', 'März', 'April'];
+  const wahl = { id: 'monat', titel: 'Welcher Monat war der beste?', optionen: MONATE, loesung: 2, einheit: 'egal', vorzeichen: true };
+  const gut = roh(k.rundeFragenPruefen([wahl]))[0];
+  assert.deepStrictEqual(gut, { id: 'monat', titel: 'Welcher Monat war der beste?', einheit: '', vorzeichen: false, loesung: 2, zustand: 'wartet', tipps: [], optionen: MONATE });
+  for (const s of [{ optionen: ['nur eine'] }, { optionen: 'Text' }, { optionen: ['a', ''] }, { optionen: ['a', 7] }, { loesung: 4 }, { loesung: -1 }, { loesung: 1.5 },
+    { optionen: Array.from({ length: 13 }, (x, i) => 'O' + i) }, { optionen: ['a', 'x'.repeat(21)] }]) {
+    assert.strictEqual(k.rundeFragenPruefen([Object.assign({}, wahl, s)]), null, JSON.stringify(s));
+  }
+  const w = welt();
+  w.tun('Mark', 'rundeStarten', { titel: 'T', fragen: [wahl, FRAGEN[0]] });
+  w.tun('Mark', 'rundeFrage', { frage: 'monat' });
+  const offen = w.tun('Jonas', 'rundeStand').runde.frage;
+  assert.deepStrictEqual(offen.optionen, MONATE);
+  assert.ok(!('loesung' in offen));
+  for (const t of [4, -1, 1.5, '2']) assert.strictEqual(w.tun('Jonas', 'rundeTipp', { frage: 'monat', tipp: t }).ok, false, String(t));
+  assert.strictEqual(w.tun('Jonas', 'rundeTipp', { frage: 'monat', tipp: 2 }).runde.frage.tipp, 2);
+  assert.strictEqual(w.tun('Dave', 'rundeTipp', { frage: 'monat', tipp: 3 }).ok, true);
+  const auf = w.tun('Mark', 'rundeAufloesen', { frage: 'monat' }).runde;
+  assert.deepStrictEqual(auf.fragen[0].ergebnis, [{ name: 'Jonas', tipp: 2, punkte: 100, abstand: 0 }, { name: 'Dave', tipp: 3, punkte: 0, abstand: 1 }]);
+  assert.deepStrictEqual(auf.rangliste.map((x) => [x.name, x.punkte]), [['Jonas', 100], ['Dave', 0]]);
+  const dave = w.tun('Dave', 'rundeStand').runde;
+  assert.strictEqual(dave.frage.loesung, 2);
+  assert.strictEqual(dave.frage.punkte, 0);
+  assert.strictEqual(dave.frage.rang, 2);
+  // Gleichstand: Mit `auch` zählen mehrere Optionen als richtig
+  const gleich = roh(k.rundeFragenPruefen([Object.assign({}, wahl, { auch: [0] })]))[0];
+  assert.deepStrictEqual(gleich.auch, [0]);
+  assert.strictEqual(k.rundePunkteFrage(gleich, 0), 100);
+  assert.strictEqual(k.rundePunkteFrage(gleich, 2), 100);
+  assert.strictEqual(k.rundePunkteFrage(gleich, 1), 0);
+  assert.strictEqual(roh(k.rundeErgebnis(Object.assign({}, gleich, { tipps: [['Jonas', 0], ['Dave', 1]] })))[0].abstand, 0);
+  for (const auch of [[2], [4], [-1], [0.5], 'x', [0, 1, 3, 2]]) assert.strictEqual(k.rundeFragenPruefen([Object.assign({}, wahl, { auch: auch })]), null, JSON.stringify(auch));
+  assert.ok(!('auch' in roh(k.rundeFragenPruefen([Object.assign({}, wahl, { auch: [] })]))[0]));
+  // Gäste erfahren die weiteren richtigen Optionen erst mit der Auflösung
+  const g = welt();
+  g.tun('Mark', 'rundeStarten', { titel: 'T', fragen: [Object.assign({}, wahl, { auch: [0] })] });
+  g.tun('Mark', 'rundeFrage', { frage: 'monat' });
+  g.tun('Jonas', 'rundeTipp', { frage: 'monat', tipp: 0 });
+  assert.ok(!('auch' in g.tun('Jonas', 'rundeStand').runde.frage));
+  g.tun('Mark', 'rundeAufloesen', { frage: 'monat' });
+  const nach = g.tun('Jonas', 'rundeStand').runde.frage;
+  assert.deepStrictEqual([nach.loesung, nach.auch, nach.punkte], [2, [0], 100]);
+  // die Zahlenfrage danach rechnet weiter nach Abstand
+  w.tun('Mark', 'rundeFrage', { frage: 'flaschen' });
+  w.tun('Dave', 'rundeTipp', { frage: 'flaschen', tipp: 9000 });
+  assert.deepStrictEqual(w.tun('Mark', 'rundeAufloesen', { frage: 'flaschen' }).runde.rangliste.map((x) => [x.name, x.punkte]), [['Jonas', 100], ['Dave', 90]]);
 });
 
 test('Runde lesen: nichts, Unlesbares und Abgelaufenes gelten als keine Runde', () => {

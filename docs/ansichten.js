@@ -1850,7 +1850,9 @@
     // Zum Vergleich: jedes Jahr mit Verkäufen (Flaschen, Umsatz) und jedes Jahr mit Gewinn, ältestes zuerst
     const reihe = kan.jahre.slice().sort((p, q) => p - q).map((j) => {
       const x = j === jahr && da ? kan : H.auswerten(a.zeilen, kosten, a.heute, { kennzahl: 'flaschen', jahr: j, nach: 'kanal' });
-      return x && x.jahr === j ? { jahr: j, flaschen: x.summe.flaschen, umsatz: x.summe.umsatz, kunden: x.summe.kunden } : null;
+      // `preis` (seit v60): Umsatz pro Flasche in Cent, über alle Kanäle
+      return x && x.jahr === j ? { jahr: j, flaschen: x.summe.flaschen, umsatz: x.summe.umsatz, kunden: x.summe.kunden,
+        preis: zahlDa(x.summe.proFlasche) && x.summe.proFlasche > 0 ? Math.round(x.summe.proFlasche * 100) : null } : null;
     }).filter(Boolean);
     const gewinne = (gw && Array.isArray(gw.jahre) && !gw.hinweis ? gw.jahre : []).slice().sort((p, q) => p - q).map((j) => {
       const x = j === jahr ? gw : gewinnFuer(j);

@@ -372,7 +372,12 @@ const RUNDE_PULS_SCHREIBEN_MS = 30000;
 /** Zustände einer Frage: noch nicht dran, offen für Tipps, aufgelöst. */
 const RUNDE_ZUSTAENDE = ['wartet', 'offen', 'aufgeloest'];
 /** Grenzen für eine Runde. */
-const RUNDE_MAX_FRAGEN = 8;
+const RUNDE_MAX_FRAGEN = 10;
+/** Punkte: Der Abstand eines Tipps zählt im Verhältnis zur Lösung, mindestens aber zu diesem Wert (kleine Lösungen bleiben fair). */
+const RUNDE_KLEINSTE_BASIS = 10;
+/** Frage mit Auswahl (seit v60): höchstens so viele Optionen, jede höchstens so lang. */
+const RUNDE_MAX_OPTIONEN = 12;
+const RUNDE_MAX_OPTION = 20;
 const RUNDE_MAX_LEUTE = 30;
 const RUNDE_MAX_TITEL = 60;
 const RUNDE_MAX_EINHEIT = 12;

@@ -142,12 +142,13 @@
     return (minus ? -1 : 1) * Number(ziffern);
   }
 
-  async function tippSenden(frage, feld, minus) {
-    const tipp = tippLesen(feld.value, minus);
+  /** Tipp senden: `feld` = das Zahlenfeld, oder bei einer Frage mit Auswahl `wahl` = die Nummer der Option. */
+  async function tippSenden(frage, feld, minus, wahl) {
+    const tipp = typeof wahl === 'number' ? wahl : tippLesen(feld.value, minus);
     if (tipp === null || sendet) return;
     sendet = true;
     fehlerText = '';
-    entwurf = { frage: frage.id, text: feld.value, minus: minus };
+    entwurf = typeof wahl === 'number' ? { frage: frage.id, wahl: wahl } : { frage: frage.id, text: feld.value, minus: minus };
     bild = '';
     zeichnen();
     const e = await senden('rundeTipp', { runde: stand ? stand.id : '', frage: frage.id, tipp: tipp });
@@ -166,7 +167,14 @@
       'aria-label': 'Dein Tipp' + (f.einheit ? ' in ' + f.einheit : ''), placeholder: '0',
       value: alt ? alt.text : typeof f.tipp === 'number' ? zahl(Math.abs(f.tipp)) : '' });
     const knopf = h('button', { type: 'submit', class: 'knopf haupt', text: typeof f.tipp === 'number' ? 'Tipp ändern' : 'Tipp abgeben' });
-    const pruefen = () => { knopf.disabled = tippLesen(feld.value, minus) === null; };
+    // Cent statt Euro (Mark: „eindeutig machen, dass man das in Cent eintragen muss“): Unter dem Feld steht beim Tippen
+    // mit, wie viel Euro das sind („152 Cent sind 1,52 €“), so fällt ein Tipp in Euro sofort auf
+    const cent = f.einheit === 'Cent' ? h('p', { class: 'runde-cent', role: 'status' }) : null;
+    const pruefen = () => {
+      const z = tippLesen(feld.value, minus);
+      knopf.disabled = z === null;
+      if (cent) cent.textContent = z === null ? 'Bitte in Cent eingeben: 150 steht für 1,50 €' : zahl(z) + ' Cent sind ' + H.zahlFormat(z / 100, 2) + ' €';
+    };
     feld.addEventListener('input', () => {
       const z = tippLesen(feld.value, false);
       feld.value = z === null ? '' : zahl(z);
@@ -184,10 +192,37 @@
     const form = h('form', { class: 'runde-form', novalidate: true },
       h('div', { class: 'runde-eingabe' }, feld, f.einheit ? h('span', { class: 'runde-einheit', text: f.einheit }) : null),
       f.vorzeichen ? h('div', { class: 'runde-vorzeichen', role: 'group', 'aria-label': 'Vorzeichen' }, wahl('Plus', false), wahl('Minus', true)) : null,
+      cent,
       knopf);
     form.addEventListener('submit', (ev) => { ev.preventDefault(); tippSenden(f, feld, minus); });
     return form;
   }
+
+  /**
+   * Frage mit Auswahl (seit v60, z. B. „Welcher Monat war der beste?“): die Optionen als Raster zum Antippen, die gewählte
+   * ist hervorgehoben, gesendet wird mit dem Knopf darunter.
+   */
+  function wahlFeld(f) {
+    const alt = entwurf && entwurf.frage === f.id && typeof entwurf.wahl === 'number' ? entwurf.wahl : null;
+    let wahl = alt !== null ? alt : typeof f.tipp === 'number' ? f.tipp : null;
+    const knopf = h('button', { type: 'submit', class: 'knopf haupt', disabled: wahl === null, text: typeof f.tipp === 'number' ? 'Tipp ändern' : 'Tipp abgeben' });
+    const raster = h('div', { class: 'runde-wahl', role: 'group', 'aria-label': f.titel }, f.optionen.map((o, i) => {
+      const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': wahl === i ? 'true' : 'false', text: o });
+      b.style.setProperty('--i', String(i));
+      b.addEventListener('click', () => {
+        wahl = i;
+        Array.from(raster.children).forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+        knopf.disabled = false;
+      });
+      return b;
+    }));
+    const form = h('form', { class: 'runde-form', novalidate: true }, raster, knopf);
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); if (wahl !== null) tippSenden(f, null, false, wahl); });
+    return form;
+  }
+
+  /** Großes Wort (die gewählte bzw. die richtige Option). */
+  const wort = (text) => h('p', { class: 'runde-zahl runde-wort', text: text });
 
   /** Große Zahl; mit `zaehlt` zählt sie nach dem Einbau von 0 hoch (die Lösung taucht auf wie auf der Folie). */
   const gross = (wert, einheit, zaehlt) => h('p', { class: 'runde-zahl' },
@@ -224,19 +259,35 @@
       const getippt = typeof f.tipp === 'number';
       if (sendet) return [h('p', { class: 'runde-label', text: f.titel }), h('p', { class: 'runde-text' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Tipp wird gesendet …')];
       if (getippt && !aendern) {
-        return [h('p', { class: 'runde-label', text: f.titel }), h('p', { class: 'runde-klein', text: 'Dein Tipp' }), gross(f.tipp, f.einheit),
+        return [h('p', { class: 'runde-label', text: f.titel }), h('p', { class: 'runde-klein', text: 'Dein Tipp' }),
+          f.optionen ? wort(f.optionen[f.tipp] || '') : gross(f.tipp, f.einheit),
+          f.einheit === 'Cent' ? h('p', { class: 'runde-cent', text: 'Das sind ' + H.zahlFormat(f.tipp / 100, 2) + ' €' }) : null,
           h('button', { type: 'button', class: 'knopf', text: 'Ändern', onclick: () => { aendern = true; bild = ''; zeichnen(); } })];
       }
-      return [h('p', { class: 'runde-label', text: f.titel }), tippFeld(f),
+      return [h('p', { class: 'runde-label', text: f.titel }), f.optionen ? wahlFeld(f) : tippFeld(f),
         fehlerText ? h('p', { class: 'fehler', role: 'alert', text: fehlerText }) : null];
     }
     // aufgelöst
-    const daneben = typeof f.tipp === 'number' ? Math.abs(f.tipp - f.loesung) / Math.max(Math.abs(f.loesung), 1) * 100 : null;
+    if (f.optionen) {
+      const alles = r.aufgeloest === r.fragenZahl;
+      // Bei einem Gleichstand stehen alle richtigen Optionen da
+      const richtig = [f.loesung].concat(Array.isArray(f.auch) ? f.auch : []).map((i) => f.optionen[i]).filter(Boolean);
+      return [h('p', { class: 'runde-label', text: f.titel }), wort(richtig.join(' und ')),
+        typeof f.tipp === 'number'
+          ? h('p', { class: 'runde-text' }, 'Dein Tipp: ', h('strong', { text: f.optionen[f.tipp] || '' }), f.punkte === 100 ? ', Volltreffer' : ', daneben')
+          : h('p', { class: 'runde-text', text: 'Kein Tipp abgegeben.' }),
+        h('p', { class: 'runde-punkte', text: '+' + zahl(f.punkte) + (f.punkte === 1 ? ' Punkt' : ' Punkte') }),
+        alles ? bestenliste(r) : null];
+    }
+    // Wie weit daneben: in Prozent, bei kleinen Lösungen (unter 10) als Zahl („2 daneben“), so wie auch gewertet wird
+    const klein = Math.abs(f.loesung) < 10;
+    const weg = typeof f.tipp === 'number' ? Math.abs(f.tipp - f.loesung) : null;
+    const daneben = weg === null ? null : klein ? weg : weg / Math.abs(f.loesung) * 100;
     const fertig = r.aufgeloest === r.fragenZahl;
     return [h('p', { class: 'runde-label', text: f.titel }), gross(f.loesung, f.einheit, true),
       typeof f.tipp === 'number'
         ? h('p', { class: 'runde-text' }, 'Dein Tipp: ', h('strong', { text: zahl(f.tipp) + (f.einheit ? ' ' + f.einheit : '') }),
-          daneben < 0.5 ? ', Volltreffer' : ', ' + H.zahlFormat(daneben, daneben < 10 ? 1 : 0) + ' % daneben')
+          klein ? (weg === 0 ? ', Volltreffer' : ', ' + zahl(weg) + ' daneben') : daneben < 0.5 ? ', Volltreffer' : ', ' + H.zahlFormat(daneben, daneben < 10 ? 1 : 0) + ' % daneben')
         : h('p', { class: 'runde-text', text: 'Kein Tipp abgegeben.' }),
       h('p', { class: 'runde-punkte', text: '+' + zahl(f.punkte) + (f.punkte === 1 ? ' Punkt' : ' Punkte') }),
       fertig ? bestenliste(r) : null];

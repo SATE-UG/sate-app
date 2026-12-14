@@ -29,6 +29,7 @@
   let vorher = null;  // Fokus vor dem Start
   let lauf = 0;       // laufende Zähl-Animation (requestAnimationFrame)
   let flimmer = 0;    // Uhr für die wechselnden Ziffern unter dem Rauch, solange eine Zahl verhüllt ist
+  let drehUhr = 0;    // Uhr für das Auslaufen der Monatsnamen bei der Auflösung (v60)
   let gezeigt = null; // das Jahr, dessen Folien gerade stehen
   let abdruck = '';   // die Zahlen dieser Folien als Text: Nur wenn sie sich ändern, wird neu gebaut
   // Tipprunde (seit v59)
@@ -153,9 +154,15 @@
         if (!q.ergebnis.length) return h('p', { class: 'praes-unter', text: 'Kein Tipp abgegeben.' });
         // Der beste Tipp steht oben und erscheint zuletzt
         const zeilen = q.ergebnis.slice(0, 8);
-        return reihen(zeilen.map((x, i) => ({ name: x.name, nr: i + 1, wert: x.punkte, klasse: i === 0 ? 'hell' : '', sieger: i === 0, spaet: zeilen.length - 1 - i,
-          text: zahl(x.tipp) + einheit, zusatz: h('span', { class: 'praes-trend praes-plus', text: '+' + zahl(x.punkte) }) })), 'Tipps, der beste zuerst', 100);
+        return reihen(zeilen.map((x, i) => ({ name: x.name, nr: i + 1, wert: x.punkte, klasse: i === 0 ? 'hell' : '', sieger: i === 0 && x.punkte > 0, spaet: zeilen.length - 1 - i,
+          text: frage && frage.optionen ? frage.optionen[x.tipp] || '' : zahl(x.tipp) + einheit, zusatz: h('span', { class: 'praes-trend praes-plus', text: '+' + zahl(x.punkte) }) })), 'Tipps, der beste zuerst', 100);
       });
+    });
+    // Frage mit Auswahl: nach der Auflösung steht über jeder Option, wer sie getippt hat
+    wurzel.querySelectorAll('.praes-folie[data-frage] .praes-stimmen').forEach((e) => {
+      const q = r ? r.fragen.filter((x) => x.id === e.closest('.praes-folie').dataset.frage)[0] : null;
+      const namen = q && q.zustand === 'aufgeloest' ? q.ergebnis.filter((x) => String(x.tipp) === e.dataset.option).map((x) => x.name) : [];
+      fuellenWennNeu(e, namen.join('|'), () => namen.map((n) => h('span', { class: 'praes-stimme', text: n })));
     });
     const b = wurzel.querySelector('.praes-bestliste');
     if (b) {
@@ -277,6 +284,43 @@
         mitVorjahr ? h('span', { class: 'praes-zeichen' }, h('i', { class: 'davor' }), String(d.jahr - 1), h('i', {}), String(d.jahr)) : null));
   }
 
+  /**
+   * Der beste Monat des Jahres (seit v60 für zwei Fragen): die meisten Flaschen, bei Gleichstand der frühere. Ohne zwei
+   * vergangene Monate oder ohne Flaschen null. `namen` = die Monate bis heute (die Optionen zum Antippen).
+   */
+  function besterMonat(d) {
+    const werte = d.monate.filter((m) => !m.zukunft).map((m) => (m.dieses && istZahl(m.dieses.flaschen) ? m.dieses.flaschen : 0));
+    const top = Math.max.apply(null, werte.concat([0]));
+    if (werte.length < 2 || !(top > 0)) return null;
+    const index = werte.indexOf(top);
+    const m = d.monate[index];
+    const namen = d.monate.slice(0, werte.length).map((x) => H.monatName(x.monat));
+    // Gleichstand: weitere Monate mit genauso vielen Flaschen zählen beim Tippen auch als richtig (`auch`)
+    const auch = werte.map((w, i) => (w === top && i !== index ? i : -1)).filter((i) => i >= 0);
+    return { index: index, auch: auch, flaschen: top, werte: werte, name: H.monatName(m.monat), namen: namen,
+      wort: [namen[index]].concat(auch.map((i) => namen[i])).join(' und '),
+      vorjahr: m.vorjahr && istZahl(m.vorjahr.flaschen) ? m.vorjahr.flaschen : null };
+  }
+
+  /**
+   * „Welcher Monat war der beste?“ (seit v60, Mark: „cool und anschaulich, auch die Auflösung“): Unter dem Rauch wechseln
+   * die Monatsnamen, darunter stehen alle Monate als gleich hohe, graue Säulen. Die Auflösung: Der Name bleibt stehen, die
+   * Säulen wachsen auf ihre echte Höhe, der beste Monat leuchtet; mit Tipprunde erscheint über jedem Monat, wer ihn getippt
+   * hat. Zahlen stehen hier noch keine (die Flaschen des Monats sind die nächste Frage).
+   */
+  function rateMonatFolie(d, bm, zeile) {
+    return folie('praes-bestermonat praes-mitte',
+      label('Welcher Monat war der beste?'),
+      h('p', { class: 'praes-zahl praes-wort' }, h('span', { class: 'praes-dreh', 'data-ziel': bm.wort, 'data-wahl': bm.namen.join('|'), text: bm.wort }),
+        h('span', { class: 'praes-rauch', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}), h('i', {}))),
+      zeile,
+      h('div', { class: 'praes-saeulen praes-ratebild', role: 'img', 'aria-label': 'Flaschen je Monat ' + d.jahr + ', am meisten im ' + bm.wort },
+        bm.werte.map((w, i) => h('div', { class: 'praes-saeule' + (i === bm.index || bm.auch.indexOf(i) >= 0 ? ' beste' : '') },
+          h('div', { class: 'praes-stimmen', 'data-option': String(i) }),
+          h('div', { class: 'praes-paar' }, balken('', (w / bm.flaschen) * 100, true, i)),
+          h('span', { class: 'praes-monat', text: MONATE[Number(d.monate[i].monat.slice(5, 7)) - 1] })))));
+  }
+
   /** Verlauf: Flaschen aufgelaufen übers Jahr als Linie, das Vorjahr gestrichelt dahinter. */
   function verlaufFolie(d) {
     const laufend = (werte) => werte.reduce((aus, w) => aus.concat([(aus.length ? aus[aus.length - 1] : 0) + w]), []);
@@ -348,13 +392,17 @@
      * Folie zum Mitraten, die auch eine Frage der Tipprunde ist. Mit laufender Runde folgt ihr eine Folie mit den Tipps.
      * `f` null (die Zahl gibt es nicht) → nichts.
      */
-    const quiz = (f, id, titel, einheit, loesung, vorzeichen) => {
+    const quiz = (f, id, titel, einheit, loesung, vorzeichen, optionen, auch) => {
       if (!f) return [];
       raetsel(f);
       f.dataset.frage = id;
-      fragen.push({ id: id, titel: titel, einheit: einheit || '', vorzeichen: !!vorzeichen, loesung: Math.round(loesung) });
+      const frage = { id: id, titel: titel, einheit: einheit || '', vorzeichen: !!vorzeichen, loesung: Math.round(loesung) };
+      // Frage mit Auswahl (seit v60): die Lösung ist die Nummer der richtigen Option
+      if (optionen) frage.optionen = optionen;
+      if (optionen && auch && auch.length) frage.auch = auch;
+      fragen.push(frage);
       return mitRunde ? [f, folie('praes-tipps-' + id + ' praes-tipps', label('Eure Tipps'),
-        unter(h('strong', { text: titel }), ': ' + zahl(loesung) + (einheit ? ' ' + einheit : '')),
+        unter(h('strong', { text: titel }), optionen ? ' ' + [frage.loesung].concat(frage.auch || []).map((i) => optionen[i]).join(' und ') : ': ' + zahl(loesung) + (einheit ? ' ' + einheit : '')),
         h('div', { class: 'praes-tippliste', 'data-frage': id }))] : [f];
     };
     /** Zeile unter der verhüllten Zahl: wer schon getippt hat (nur mit Runde, füllt rundeZeichnen). */
@@ -379,6 +427,10 @@
     const neue = v ? d.kunden.filter((x) => x.neu && x.flaschen > 0) : [];
     const ape = d.ape && d.ape.einsaetze.length ? d.ape : null;
     const gewinnTitel = g ? 'Gewinn ' + d.jahr + (g.unvollstaendig ? ', unvollständig' : g.fertig ? '' : ', vorläufig') : '';
+    // Seit v60 (Mark): vier weitere Fragen: bester Monat (zum Antippen), seine Flaschen, Preis pro Flasche in Cent, neue Kunden
+    const bm = besterMonat(d);
+    const monatTitel = bm ? 'Flaschen im ' + bm.name + ' ' + d.jahr : '';
+    const preis = su && istZahl(su.proFlasche) && su.proFlasche > 0 ? Math.round(su.proFlasche * 100) : null;
     return [].concat(
       folie('praes-titel',
         h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }),
@@ -392,6 +444,10 @@
       quiz(su ? folie('praes-umsatz praes-mitte', label('Umsatz ' + d.jahr), gross(su.umsatz, '€'), getippt('umsatz'),
         geheim(v ? trend(v.umsatz, v.jahr, d.laeuft ? v.bis : null) : null),
         jahresSaeulen(d.reihe, d.jahr, 'umsatz', (x) => H.euroFormat(x), 'Umsatz')) : null, 'umsatz', 'Umsatz ' + d.jahr, '€', su ? su.umsatz : 0),
+      quiz(bm ? rateMonatFolie(d, bm, getippt('monat')) : null, 'monat', 'Welcher Monat war der beste?', '', bm ? bm.index : 0, false, bm ? bm.namen : null, bm ? bm.auch : null),
+      quiz(bm ? folie('praes-monatflaschen praes-mitte', label(monatTitel), gross(bm.flaschen), getippt('monatflaschen'),
+        geheim(istZahl(bm.vorjahr) && bm.vorjahr > 0 ? 'Im ' + bm.name + ' ' + (d.jahr - 1) + ' waren es ' + zahl(bm.vorjahr) : null)) : null,
+      'monatflaschen', monatTitel, '', bm ? bm.flaschen : 0),
       monatsFolie(d),
       verlaufFolie(d),
       kanaele.length ? folie('praes-kanaele', label('Wo wir verkaufen'), reihen(kanaele, 'Kanäle nach Flaschen'), vortext ? unter('Anteil an den Flaschen, daneben die ' + vortext) : null) : null,
@@ -399,13 +455,19 @@
       ape ? folie('praes-ape', label('Mit der Ape unterwegs ' + d.jahr),
         reihen(ape.einsaetze.slice(0, 5).map((x, i) => ({ name: x.name, nr: i + 1, wert: x.flaschen, klasse: i === 0 ? 'hell' : '', text: zahl(x.flaschen) })), 'Einsätze der Ape nach Flaschen'),
         unter(h('strong', { text: zahl(ape.flaschen) + ' Flaschen' }), ape.einsaetze.length === 1 ? ' bei einem Einsatz' : ' bei ' + zahl(ape.einsaetze.length) + ' Einsätzen')) : null,
+      // Preis pro Flasche: Umsatz geteilt durch Flaschen über alle Kanäle, also samt der höheren Preise bei Einsätzen der Ape
+      quiz(preis !== null ? folie('praes-preis praes-mitte', label('Cent pro Flasche im Schnitt ' + d.jahr), gross(preis, 'Cent'), getippt('preis'),
+        jahresSaeulen(d.reihe, d.jahr, 'preis', (x) => zahl(x) + ' Cent', 'Umsatz pro Flasche'),
+        h('p', { class: 'praes-klein', text: 'Umsatz geteilt durch Flaschen: netto, mit Pfand, alle Kanäle samt Ape' })) : null, 'preis', 'Cent pro Flasche im Schnitt ' + d.jahr, 'Cent', preis || 0),
       quiz(su && istZahl(su.kunden) && su.kunden > 0 ? folie('praes-kundenzahl praes-mitte', label('Kunden ' + d.jahr), gross(su.kunden), getippt('kunden'),
-        geheim(neue.length ? (neue.length === 1 ? 'Einer davon ist neu' : zahl(neue.length) + ' davon sind neu') : null),
         jahresSaeulen(d.reihe, d.jahr, 'kunden', (x) => zahl(x), 'Kunden')) : null, 'kunden', 'Kunden ' + d.jahr, '', su ? su.kunden : 0),
-      kunden.length ? folie('praes-kunden', label('Unsere größten Kunden ' + d.jahr), reihen(kunden, 'Kunden nach Flaschen'), vortext ? unter('Flaschen, daneben die ' + vortext) : null) : null,
+      // Neue Kunden: erst die Zahl zum Raten, dann wer es ist; die größten Kunden (mit „neu“ daneben) erst danach
+      quiz(v ? folie('praes-neuzahl praes-mitte', label('Neue Kunden ' + d.jahr), gross(neue.length), getippt('neue'),
+        h('p', { class: 'praes-klein', text: 'Neu heißt: ' + v.jahr + ' noch nichts gekauft' })) : null, 'neue', 'Neue Kunden ' + d.jahr, '', neue.length),
       neue.length ? folie('praes-neu', label('Neu dabei ' + d.jahr),
         reihen(neue.slice(0, 5).map((x, i) => ({ name: x.name, nr: i + 1, wert: x.flaschen, klasse: i === 0 ? 'hell' : '', text: zahl(x.flaschen) })), 'Neue Kunden nach Flaschen'),
         unter(neue.length > 5 ? 'Flaschen, die fünf größten von ' + zahl(neue.length) + ' neuen Kunden' : 'Flaschen')) : null,
+      kunden.length ? folie('praes-kunden', label('Unsere größten Kunden ' + d.jahr), reihen(kunden, 'Kunden nach Flaschen'), vortext ? unter('Flaschen, daneben die ' + vortext) : null) : null,
       quiz(g ? folie('praes-gewinn praes-mitte', label(gewinnTitel),
         gross(g.gewinn, '€', g.gewinn < 0 ? 'praes-minus' : ''), getippt('gewinn'),
         // Die Jahre als Säulen, auch unter der Nulllinie; die Säule des Jahres erscheint erst mit der Auflösung
@@ -420,7 +482,7 @@
       // Der Bestand steht gleich da (Mark: hier braucht es kein Raten)
       istZahl(d.bestand) ? folie('praes-lager praes-mitte', label('Im Lager'), gross(d.bestand, 'Flaschen'), unter('Stand ' + H.datumText(d.heute))) : null,
       mitRunde ? folie('praes-bestenliste', label('Bestenliste'), h('div', { class: 'praes-bestliste' }),
-        unter('100 Punkte je Frage, für jedes Prozent daneben einen weniger')) : null,
+        unter('Bis zu 100 Punkte je Frage: für jedes Prozent daneben einen weniger, der Monat zählt ganz oder gar nicht')) : null,
       folie('praes-ende', h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }), h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Trink' }), ' SATE!'), unter('Danke.')),
     ).filter(Boolean);
   }
@@ -428,6 +490,7 @@
   /** Die großen Zahlen der gezeigten Folie von 0 hochzählen (bei „Bewegung reduzieren“ stehen sie gleich da). */
   function zaehlen(f) {
     cancelAnimationFrame(lauf);
+    drehen(f);
     const ziele = Array.from(f.querySelectorAll('.praes-zaehl')).map((e) => ({ e: e, ziel: Number(e.dataset.ziel) })).filter((x) => istZahl(x.ziel));
     if (!ziele.length) return;
     if (ruhig()) { ziele.forEach((x) => { x.e.textContent = zahl(x.ziel); }); return; }
@@ -443,11 +506,42 @@
     lauf = requestAnimationFrame(schritt);
   }
 
+  /**
+   * Auflösung eines Worts (seit v60, „Welcher Monat war der beste?“): Die Optionen laufen noch ein paarmal durch, immer
+   * langsamer, dann bleibt die richtige stehen. Bei „Bewegung reduzieren“ steht sie gleich da.
+   */
+  function drehen(f) {
+    clearTimeout(drehUhr);
+    const e = f ? f.querySelector('.praes-dreh') : null;
+    if (!e) return;
+    const wahl = (e.dataset.wahl || '').split('|').filter(Boolean);
+    if (ruhig() || wahl.length < 2) { e.textContent = e.dataset.ziel; return; }
+    let n = 0;
+    const schritt = () => {
+      if (!wurzel || !wurzel.contains(e)) return;
+      if (n >= 9) { e.textContent = e.dataset.ziel; return; }
+      e.textContent = wahl[(wahl.indexOf(e.textContent) + 1 + Math.floor(Math.random() * (wahl.length - 1))) % wahl.length];
+      n++;
+      drehUhr = setTimeout(schritt, 60 + n * 22);
+    };
+    schritt();
+  }
+
   /** Unter dem Rauch wechseln Ziffern, solange die Zahl verhüllt ist (nichts davon ist die echte Zahl). */
   function flimmern(f) {
     clearInterval(flimmer);
     flimmer = 0;
+    clearTimeout(drehUhr);
     const ziele = f ? Array.from(f.querySelectorAll('.praes-zaehl')) : [];
+    // Ein verhülltes Wort: Die Optionen wechseln zufällig durch (welche gerade dasteht, sagt nichts)
+    const wort = f ? f.querySelector('.praes-dreh') : null;
+    if (wort) {
+      const wahl = (wort.dataset.wahl || '').split('|').filter(Boolean);
+      const wechseln = () => { wort.textContent = wahl[Math.floor(Math.random() * wahl.length)] || ''; };
+      wechseln();
+      if (!ruhig()) flimmer = setInterval(wechseln, 140);
+      return;
+    }
     if (!ziele.length) return;
     const wuerfeln = () => ziele.forEach((e) => { e.textContent = zahl(1000 + Math.floor(Math.random() * 9000)); });
     wuerfeln();
@@ -473,7 +567,7 @@
       f.setAttribute('aria-hidden', da ? 'false' : 'true');
       f.inert = !da; // Knöpfe einer ausgeblendeten Folie (Jahreswahl) sind nicht erreichbar (Codex v54)
       // Solange verhüllt, lesen Vorleser weder die wechselnden Ziffern noch das, was die Zahl verriete
-      f.querySelectorAll('.praes-zahl, .geheim, .praes-rang, .praes-jahre-bild, svg').forEach((e) => { if (zu) e.setAttribute('aria-hidden', 'true'); else if (!e.classList.contains('praes-rauch') && !e.classList.contains('vorab')) e.removeAttribute('aria-hidden'); });
+      f.querySelectorAll('.praes-zahl, .geheim, .praes-rang, .praes-jahre-bild, .praes-ratebild, svg').forEach((e) => { if (zu) e.setAttribute('aria-hidden', 'true'); else if (!e.classList.contains('praes-rauch') && !e.classList.contains('vorab')) e.removeAttribute('aria-hidden'); });
     });
     if (!wurzel.contains(document.activeElement) || (document.activeElement.closest && document.activeElement.closest('.praes-folie:not(.aktiv)'))) wurzel.focus({ preventScroll: true });
     wurzel.querySelectorAll('.praes-punkt').forEach((p, i) => p.classList.toggle('aktiv', i === stelle));
@@ -585,6 +679,7 @@
     cancelAnimationFrame(lauf);
     clearInterval(flimmer);
     flimmer = 0;
+    clearTimeout(drehUhr);
     clearTimeout(endeUhr);
     endeBereit = false;
     // Tipprunde: endet mit der Präsentation, die anderen sehen wieder ihre Zahlen
