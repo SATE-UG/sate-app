@@ -14,6 +14,7 @@ const HUELLE = [
   'breit.js',
   'praesentation.js',
   'runde.js',
+  'buehne.js',
   'eintragen.js',
   'aufgaben.js',
   'app.js',

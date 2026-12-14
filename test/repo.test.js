@@ -224,7 +224,7 @@ test('PWA: Service Worker cacht alle Hüllen-Dateien, Version im Cache-Namen', (
 
 test('PWA: keine fremden Skripte, Code nie in URLs', () => {
   const skripte = ['docs/app.js', 'docs/kern.js', 'docs/ansichten.js', 'docs/eintragen.js', 'docs/aufgaben.js', 'docs/hilfen.js', 'docs/sw.js', 'docs/config.js',
-    'docs/gesten.js', 'docs/update.js', 'docs/breit.js', 'docs/praesentation.js', 'docs/runde.js'];
+    'docs/gesten.js', 'docs/update.js', 'docs/breit.js', 'docs/praesentation.js', 'docs/runde.js', 'docs/buehne.js'];
   for (const d of ['docs/index.html'].concat(skripte)) {
     const t = lies(d);
     const urls = t.match(/https?:\/\/[^\s"'`)\\]+/g) || [];
@@ -935,7 +935,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /if \(da\) f\.classList\.toggle\('verdeckt', zu\);/);
   assert.match(praes, /f\.querySelectorAll\('\.praes-zahl, \.geheim, \.praes-rang, \.praes-jahre-bild, \.praes-ratebild, svg'\)/);
   // Seit v57: Kommt ein neuer Stand, während die Präsentation läuft, ziehen die Folien nach (sonst stünde der gespeicherte alte Stand da)
-  assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
+  assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*buehneStand\(\);\s*if \(!wurzel \|\| gezeigt === null\) return;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
   assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
   assert.match(sw, /const VERSION = 'v61';/);
@@ -982,6 +982,13 @@ test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur 
   assert.match(praes, /\(f\.classList\.contains\('praes-bestenliste'\) \|\| f\.classList\.contains\('praes-sieger'\)\) && !rundeStand\(\)\.finale\) \{\s*p = S\.runde\.finale\(\);/);
   assert.match(praes, /if \(ruhig\(\)\) \{ e\.replaceChildren\(\); return; \}/, 'kein Konfetti bei „Bewegung reduzieren“');
   assert.match(runde, /if \(r\.finale\) return finale\(r\);/);
+  // Bühne (v61, Mark teilt den Laptop-Bildschirm): mit #praesentation steht statt der App nur ein Startbildschirm ohne Zahlen;
+  // die Klasse sitzt, bevor etwas gezeichnet wird (Skript im Kopf), die App darunter ist unsichtbar
+  assert.match(lies('docs/index.html'), /<link rel="stylesheet" href="style\.css">\s*<!--[^>]*-->\s*<script src="buehne\.js"><\/script>\s*<\/head>/);
+  assert.match(lies('docs/buehne.js'), /if \(window\.location\.hash === '#praesentation'\) document\.documentElement\.classList\.add\('buehne'\);/);
+  assert.match(lies('docs/buehne.js'), /window\.addEventListener\('hashchange', function \(\) \{\s*if \(window\.location\.hash === '#praesentation' && !document\.documentElement\.classList\.contains\('buehne'\)\) window\.location\.reload\(\);/);
+  assert.match(css, /html\.buehne body\.mit-leiste \.seite, html\.buehne body\.mit-leiste \.leiste \{ visibility: hidden; \}/);
+  assert.match(praes, /if \(document\.documentElement\.classList\.contains\('buehne'\)\) \{/);
   // Ausweg (Codex v61): Wer die Runde gestartet hat, kann sie auch als Gast beenden (Laptop neu geladen), erst beim zweiten Tippen
   assert.match(runde, /wurzel\.querySelector\('\.runde-ende'\)\.hidden = r\.leiter !== Z\.name;/);
   assert.match(runde, /knopf\.textContent = 'Wirklich beenden\? Noch einmal tippen';/);

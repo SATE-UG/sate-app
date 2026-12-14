@@ -752,6 +752,7 @@
    * (Mark sah so den Lagerbestand vom 12. November, weil die Präsentation gleich nach dem Öffnen der Seite startete).
    */
   S.praesentationAuffrischen = function () {
+    buehneStand();
     if (!wurzel || gezeigt === null) return;
     // Mit Tipprunde bleiben die Folien, wie sie beim Start standen: Gewertet wird nach den Lösungen von da (Codex v59)
     if (mitRunde || startet) return;
@@ -817,6 +818,28 @@
     wurzel.focus({ preventScroll: true });
     return true;
   };
+
+  // Bühne (seit v61, buehne.js): Mit #praesentation in der Adresse steht statt der App nur dieser Bildschirm da, ohne eine
+  // einzige Zahl. Gedacht fürs Teilen des Bildschirms: erst teilen, dann starten; nach dem Ende steht wieder er da.
+  function buehneStand() {
+    const b = S.el('buehne-start');
+    if (b) b.disabled = !(S.zustand && S.zustand.daten);
+  }
+  if (document.documentElement.classList.contains('buehne')) {
+    const start = h('button', { type: 'button', id: 'buehne-start', class: 'knopf haupt', disabled: true, text: 'Präsentation starten' });
+    start.addEventListener('click', () => { if (!S.praesentationStarten()) S.melden('Noch keine Zahlen geladen.', true); });
+    document.body.append(h('section', { id: 'buehne', class: 'buehne-seite', 'aria-label': 'Präsentation' },
+      h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }),
+      h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Jahresrückblick' })),
+      h('p', { class: 'praes-unter', text: 'Hier steht keine Zahl. Erst den Bildschirm teilen, dann starten.' }),
+      start,
+      h('button', { type: 'button', class: 'buehne-app', text: 'Zur App', onclick: () => {
+        document.documentElement.classList.remove('buehne');
+        S.el('buehne').remove();
+        if (window.history && typeof window.history.replaceState === 'function') window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } })));
+    buehneStand();
+  }
 
   // Knopf (nur auf breiten Bildschirmen sichtbar, style.css); das Jahr ist das in den Zahlen gewählte
   const knopf = S.el('praes-start');
