@@ -388,6 +388,10 @@ const RUNDE_ID_MUSTER = /^[a-z]{1,20}$/;
 /** Schlüssel des Geräts, das leitet (seit v61): 32 bis 64 Hex-Zeichen, von der App zufällig erzeugt; gespeichert wird nur sein Hash. */
 const RUNDE_SCHLUESSEL_MUSTER = /^[0-9a-f]{32,64}$/;
 const RUNDE_SCHLUESSEL_VORSATZ = 'sate-runde-v1\n';
+/** Krone (seit v64): Skripteigenschaft mit den Siegern der letzten Runde, so lange gilt sie, so viele müssen mitgetippt haben. */
+const RUNDE_SIEGER_EIGENSCHAFT = 'rundeSieger';
+const RUNDE_KRONE_TAGE = 30;
+const RUNDE_KRONE_MIN_LEUTE = 2;
 /** Aktionen der Runde (rundeAktion). */
 const RUNDE_AKTIONEN = ['rundeStand', 'rundeStarten', 'rundeFrage', 'rundeAufloesen', 'rundeFinale', 'rundeBeenden', 'rundeTipp'];
 /** Was auch während einer Runde alle dürfen: die Runde selbst und die Mitteilungen aufs Handy (keine Zahlen). */

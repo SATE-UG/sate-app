@@ -138,6 +138,34 @@ function rundeRangliste(r) {
 }
 
 /**
+ * Wer die Runde gewonnen hat (für die Krone, seit v64): alle auf Platz 1 mit Punkten. Nur wenn mindestens
+ * RUNDE_KRONE_MIN_LEUTE mitgetippt haben: Ein Probelauf allein vergibt keine Krone.
+ */
+function rundeSiegerNamen(r) {
+  const spieler = rundeRangliste(r).filter((x) => x.tipps > 0);
+  if (spieler.length < RUNDE_KRONE_MIN_LEUTE) return [];
+  return spieler.filter((x) => x.platz === 1 && x.punkte > 0).map((x) => x.name);
+}
+
+/**
+ * Trägt `name` gerade die Krone? (seit v64, Mark: Der Gewinner bekommt „für einen Monat hinter seiner Begrüßung … eine
+ * Krone“.) Gespeichert in der Skripteigenschaft `rundeSieger` als { namen, seit, bis, titel } (Zeiten in ms); die
+ * nächste Runde mit Sieger überschreibt sie, sonst läuft sie nach RUNDE_KRONE_TAGE ab.
+ */
+function rundeKrone(eigenschaften, name, jetztMs) {
+  const roh = eigenschaften ? eigenschaften[RUNDE_SIEGER_EIGENSCHAFT] : null;
+  if (typeof roh !== 'string' || !roh) return false;
+  let s;
+  try { s = JSON.parse(roh); } catch (err) { return false; }
+  return !!s && Array.isArray(s.namen) && s.namen.indexOf(name) >= 0 && typeof s.bis === 'number' && jetztMs <= s.bis;
+}
+
+/** Übersicht für die App um `krone` (true oder false) der anfragenden Person ergänzen; keine Übersicht (null) bleibt null. */
+function uebersichtMitKrone(uebersicht, name, u) {
+  return uebersicht ? Object.assign(uebersicht, { krone: rundeKrone(u.eigenschaften(), name, u.jetzt().getTime()) }) : uebersicht;
+}
+
+/**
  * Was `name` von der Runde sieht. Die Leitung: wer dabei ist, je Frage wer getippt hat (die Tipps selbst erst nach der
  * Auflösung, ihr Bildschirm hängt am Beamer) und die Bestenliste. Alle anderen: nur die Frage, die gerade dran ist,
  * ohne Lösung, bis aufgelöst ist; danach Lösung, eigener Tipp und Punkte, dazu der eigene Platz.
@@ -215,7 +243,8 @@ function rundeFragenPruefen(liste) {
 /**
  * Aktionen der Tipprunde (nur nach gültigem Code, `name` aus dem Code). `u` (umgebung) liefert zusätzlich zu
  * bearbeiten(): eigenschaften() und eigenschaftenFrisch() → alle Skripteigenschaften, mitSperre(fn) → { wert } oder
- * { gesperrt: true }, rundeSchreiben(text oder null) schreibt bzw. löscht nur die Skripteigenschaft `runde`, zufall().
+ * { gesperrt: true }, rundeSchreiben(text oder null) schreibt bzw. löscht nur die Skripteigenschaft `runde`, zufall(),
+ * siegerSchreiben(text) schreibt nur die Skripteigenschaft `rundeSieger` (die Krone).
  *   rundeStand { puls? }               → { ok, runde }: die Sicht von `name` (rundeSicht) oder null. Für die Leitung ist der
  *                                        Abruf mit `puls: true` (das Gerät mit der Präsentation) zugleich das Lebenszeichen;
  *                                        alle anderen werden beim ersten Abruf als „dabei“ vermerkt.
@@ -275,9 +304,14 @@ function rundeAktion(aktion, daten, name, u) {
       if (!rundeLeitet(rr, name, daten, u)) return { fehler: FEHLER_RUNDE_LEITUNG };
       rr.puls = ms;
       rr.finale = true;
+      // Krone (seit v64): Wer gewonnen hat, trägt sie 30 Tage hinter seiner Begrüßung. Ohne Sieger (z. B. ein Test allein)
+      // bleibt die Krone, wo sie ist.
+      const sieger = rundeSiegerNamen(rr);
+      const krone = sieger.length ? JSON.stringify({ namen: sieger, seit: ms, bis: ms + RUNDE_KRONE_TAGE * 86400000, titel: rr.titel }) : null;
       // Eine Frage, die noch offen ist (die Leitung ist an ihr vorbeigesprungen), ist damit zu
       rr.fragen.forEach((x) => { if (x.zustand === 'offen') x.zustand = 'wartet'; });
-      return { runde: rr };
+      // Erst wenn das Finale gespeichert ist, wird die Krone vergeben (`danach` in rundeAendern_)
+      return { runde: rr, danach: krone ? () => u.siegerSchreiben(krone) : null };
     });
   }
   if (aktion === 'rundeFrage' || aktion === 'rundeAufloesen') {
@@ -323,7 +357,8 @@ function rundeAktion(aktion, daten, name, u) {
 
 /**
  * Die Runde unter der Sperre frisch lesen, mit `aendern(runde oder null, jetztMs)` ändern und zurückschreiben.
- * `aendern` gibt { runde } (neuer Stand, null = löschen) oder { fehler } zurück. `still`: Gibt es keine Runde, ist das
+ * `aendern` gibt { runde } (neuer Stand, null = löschen; dazu wahlweise `danach`, eine Funktion, die nach dem Speichern
+ * noch unter der Sperre läuft) oder { fehler } zurück. `still`: Gibt es keine Runde, ist das
  * kein Schreiben wert. Antwort { ok: true, runde: Sicht von `name` } bzw. { ok: false, fehler }.
  */
 function rundeAendern_(u, name, daten, aendern, still) {
@@ -338,6 +373,10 @@ function rundeAendern_(u, name, daten, aendern, still) {
       const text = JSON.stringify(e.runde);
       if (rundeBytes_(text) > RUNDE_MAX_BYTES) return { ok: false, fehler: FEHLER_ANFRAGE };
       u.rundeSchreiben(text);
+      // Beiwerk nach dem Speichern (die Krone): Scheitert es, gilt die Änderung an der Runde trotzdem
+      if (typeof e.danach === 'function') {
+        try { e.danach(); } catch (err) { if (typeof console !== 'undefined') console.warn('rundeKrone: ' + (err && err.name ? err.name : 'Fehler')); }
+      }
     } else if (!still || alt) {
       u.rundeSchreiben(null);
     }

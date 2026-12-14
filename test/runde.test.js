@@ -29,6 +29,7 @@ function welt() {
     eigenschaftenFrisch: () => Object.assign({}, props),
     mitSperre: (fn) => { zaehler.sperren++; return zaehler.belegt ? { gesperrt: true } : { wert: fn() }; },
     sha256Hex: sha256Hex,
+    siegerSchreiben: (text) => { zaehler.sieger = (zaehler.sieger || 0) + 1; props[K.RUNDE_SIEGER_EIGENSCHAFT] = text; },
     rundeSchreiben: (text) => { zaehler.schreiben++; if (text === null) delete props[K.RUNDE_EIGENSCHAFT]; else props[K.RUNDE_EIGENSCHAFT] = text; },
     zufall: () => 'runde-' + (++zaehler.id),
   };
@@ -228,6 +229,57 @@ test('Ablauf: starten, dabei sein, tippen, auflösen, Bestenliste, beenden', () 
   assert.deepStrictEqual(w.tun('Mark', 'rundeBeenden'), { ok: true, runde: null });
   assert.ok(!(K.RUNDE_EIGENSCHAFT in w.props));
   assert.deepStrictEqual(w.tun('Jonas', 'rundeStand'), { ok: true, runde: null });
+});
+
+test('Krone (v64): Wer gewinnt, trägt sie 30 Tage; ein Probelauf allein vergibt keine', () => {
+  const TAG = 86400000;
+  // allein getestet: keine Krone, eine vorhandene bleibt
+  const a = welt();
+  a.props[K.RUNDE_SIEGER_EIGENSCHAFT] = JSON.stringify({ namen: ['Paul'], seit: a.zeit.ms, bis: a.zeit.ms + 5 * TAG, titel: 'alt' });
+  starten(a);
+  a.tun('Mark', 'rundeFrage', { frage: 'flaschen' });
+  a.tun('Mark', 'rundeTipp', { frage: 'flaschen', tipp: 10000, handy: true });
+  a.tun('Mark', 'rundeAufloesen', { frage: 'flaschen' });
+  a.tun('Mark', 'rundeFinale');
+  assert.ok(!a.zaehler.sieger, 'nichts geschrieben');
+  assert.strictEqual(k.rundeKrone(a.props, 'Paul', a.zeit.ms), true);
+  assert.strictEqual(k.rundeKrone(a.props, 'Mark', a.zeit.ms), false);
+  // zu zweit: der Sieger bekommt die Krone, die alte ist weg
+  a.tun('Jonas', 'rundeStand');
+  a.tun('Mark', 'rundeFrage', { frage: 'gewinn' });
+  a.tun('Jonas', 'rundeTipp', { frage: 'gewinn', tipp: -500 });
+  a.tun('Mark', 'rundeAufloesen', { frage: 'gewinn' });
+  a.tun('Mark', 'rundeFinale');
+  const s = JSON.parse(a.props[K.RUNDE_SIEGER_EIGENSCHAFT]);
+  assert.deepStrictEqual([s.namen, s.bis - s.seit, s.titel], [['Jonas', 'Mark'], 30 * TAG, 'Jahresrückblick 2026'], 'Gleichstand: beide');
+  assert.strictEqual(k.rundeKrone(a.props, 'Paul', a.zeit.ms), false);
+  for (const n of ['Jonas', 'Mark']) assert.strictEqual(k.rundeKrone(a.props, n, a.zeit.ms + 30 * TAG), true, n + ' bis zum letzten Tag');
+  assert.strictEqual(k.rundeKrone(a.props, 'Jonas', a.zeit.ms + 30 * TAG + 1), false, 'danach nicht mehr');
+  assert.strictEqual(k.rundeKrone(a.props, 'Dave', a.zeit.ms), false);
+  // Die Krone überlebt das Ende der Runde
+  a.tun('Mark', 'rundeBeenden');
+  assert.strictEqual(k.rundeKrone(a.props, 'Jonas', a.zeit.ms), true);
+  // Scheitert das Speichern der Krone, steht das Finale trotzdem (die Krone ist Beiwerk)
+  const b = welt();
+  starten(b);
+  b.tun('Mark', 'rundeFrage', { frage: 'flaschen' });
+  b.tun('Jonas', 'rundeTipp', { frage: 'flaschen', tipp: 9000 });
+  b.tun('Dave', 'rundeTipp', { frage: 'flaschen', tipp: 5000 });
+  b.tun('Mark', 'rundeAufloesen', { frage: 'flaschen' });
+  b.u.siegerSchreiben = () => { throw new Error('Speicher voll'); };
+  const fin = b.tun('Mark', 'rundeFinale');
+  assert.strictEqual(fin.ok, true);
+  assert.strictEqual(fin.runde.finale, true);
+  assert.strictEqual(k.rundeLesen(b.props, b.zeit.ms).finale, true, 'das Finale ist gespeichert');
+  assert.strictEqual(k.rundeKrone(b.props, 'Jonas', b.zeit.ms), false);
+  // Unlesbares und Leeres: keine Krone, kein Fehler
+  for (const roh of [undefined, '', 'kein json', '{}', '{"namen":"Jonas","bis":9e15}', '{"namen":["Jonas"]}']) {
+    assert.strictEqual(k.rundeKrone(roh === undefined ? {} : { rundeSieger: roh }, 'Jonas', a.zeit.ms), false, String(roh));
+  }
+  // Feld in der Übersicht
+  assert.deepStrictEqual(roh(k.uebersichtMitKrone({ stand: 'x' }, 'Jonas', a.u)), { stand: 'x', krone: true });
+  assert.deepStrictEqual(roh(k.uebersichtMitKrone({ stand: 'x' }, 'Dave', a.u)), { stand: 'x', krone: false });
+  assert.strictEqual(k.uebersichtMitKrone(null, 'Jonas', a.u), null);
 });
 
 test('Leitung am Gerät (v61): Wer präsentiert, rät am eigenen Handy mit', () => {
@@ -485,6 +537,7 @@ test('doPost: Während der Runde bekommt nur die Leitung Zahlen, danach wieder a
   assert.ok(post('Jonas', 'uebersicht').kennzahlen, 'danach wieder normal');
   // In den Skripteigenschaften wurde nur die Runde angefasst (außer den Codes beim Anlegen)
   assert.deepStrictEqual(Array.from(new Set(g.propsSchreiben.filter((x) => !/CODE/.test(x)))).sort(), ['delete runde', 'set runde']);
+  assert.strictEqual(post('Jonas', 'uebersicht').krone, false, 'Feld `krone` steht in jeder Übersicht');
   // Die Lösungen stehen nie im Log
   assert.ok(!g.alleAusgaben().some((x) => String(x).includes('10000')));
 });

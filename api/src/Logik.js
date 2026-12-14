@@ -130,7 +130,8 @@ function pingAntwort(name, bestandRoh, reichweiteRoh, jetzt) {
  *   und eigenschaften() → alle Skripteigenschaften als Objekt (PushLogik.js), für die Tipprunde die aus rundeAktion()
  *   (RundeLogik.js).
  * Das Sheet wird erst nach gültigem Code gelesen. Jede Übersicht, die an die App geht (Aktion `uebersicht` und die
- * frische `uebersicht` nach buchen, stornieren und verkaufStandort), bekommt über uebersichtMitPush() das Feld `push`.
+ * frische `uebersicht` nach buchen, stornieren und verkaufStandort), bekommt über uebersichtMitPush() das Feld `push`
+ * und über uebersichtMitKrone() (RundeLogik.js) das Feld `krone`.
  */
 function bearbeiten(text, umgebung) {
   const a = anfrageLesen(text);
@@ -152,7 +153,7 @@ function bearbeiten(text, umgebung) {
     return pingAntwort(name, k.bestand, k.reichweite, umgebung.jetzt());
   }
   if (a.aktion === 'uebersicht') {
-    const ueb = uebersichtMitPush(uebersichtBauen(umgebung.tabellen(), umgebung.datumText, umgebung.jetzt()), name, umgebung);
+    const ueb = uebersichtMitKrone(uebersichtMitPush(uebersichtBauen(umgebung.tabellen(), umgebung.datumText, umgebung.jetzt()), name, umgebung), name, umgebung);
     return Object.assign({ ok: true, name: name }, ueb);
   }
   if (a.aktion === 'verlauf') {
@@ -160,7 +161,7 @@ function bearbeiten(text, umgebung) {
   }
   if (a.aktion === 'buchen' || a.aktion === 'stornieren' || a.aktion === 'verkaufStandort') {
     const r = schreibAktion(a.aktion, a.daten, name, umgebung);
-    return r.ok ? Object.assign({ ok: true, name: name }, r, { uebersicht: uebersichtMitPush(r.uebersicht, name, umgebung) }) : r;
+    return r.ok ? Object.assign({ ok: true, name: name }, r, { uebersicht: uebersichtMitKrone(uebersichtMitPush(r.uebersicht, name, umgebung), name, umgebung) }) : r;
   }
   if (a.aktion === 'aufgabeAnlegen' || a.aktion === 'aufgabeAendern') {
     const r = aufgabenAktion(a.aktion, a.daten, name, umgebung);

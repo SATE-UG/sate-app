@@ -357,6 +357,10 @@ h2 {
 
 /* Begrüßung: Datum klein unter „Hallo Mark“ */
 .titel-gruss { margin-bottom: 4px; }
+/* Krone hinter dem Namen (seit v64): für die Person, die das letzte Mitraten gewonnen hat; sie wippt ganz leicht */
+.krone { display: inline-block; margin-left: 0.25em; font-size: 0.82em; transform-origin: 50% 90%; animation: krone-wippen 3.2s ease-in-out infinite; }
+@keyframes krone-wippen { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(-1px); } }
+@media screen and (prefers-reduced-motion: reduce) { .krone { animation: none; } }
 .datum-zeile { margin: 0 0 16px; font-size: 15px; color: var(--leise); min-height: 1.4em; }
 .kachel-pfeil { margin-left: auto; }
 

@@ -539,7 +539,9 @@
   };
 
   S.ansichten.uebersicht = function () {
-    S.el('name').textContent = Z.name || '';
+    // Krone (seit v64, Mark): Wer das letzte Mitraten gewonnen hat, trägt sie 30 Tage hinter dem Namen (Feld `krone` der Übersicht)
+    S.fuellen(S.el('name'), Z.name || '', Z.daten && Z.daten.krone === true
+      ? h('span', { class: 'krone', role: 'img', 'aria-label': 'Krone: beim letzten Mitraten gewonnen', title: 'Beim letzten Mitraten gewonnen', text: '👑' }) : null);
     const ziel = leeren('uebersicht-inhalt');
     const u = Z.daten;
     S.el('datum-zeile').textContent = u && H.datumGueltig(u.heute) ? H.wochentagText(u.heute) : '';

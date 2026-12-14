@@ -444,6 +444,11 @@ function umgebung_() {
       if (text === null) props.deleteProperty(RUNDE_EIGENSCHAFT);
       else props.setProperty(RUNDE_EIGENSCHAFT, String(text));
     },
+    // Krone (RundeLogik.js): nur die Skripteigenschaft `rundeSieger` schreiben
+    siegerSchreiben: (text) => {
+      alle = null;
+      PropertiesService.getScriptProperties().setProperty(RUNDE_SIEGER_EIGENSCHAFT, String(text));
+    },
     // Nur nach der Sperre: Mitteilung an alle Geräte einer Person, Rückgabe = Zahl der Geräte, die angenommen haben.
     // Die Geräte werden dafür neu gelesen: Seit dem Beginn der Anfrage kann sich eines ab- oder umgemeldet haben.
     pushSenden: (name) => {
@@ -580,6 +585,11 @@ function rundeBeendenJetzt() {
     lock.releaseLock();
   }
   Logger.log('Die Tipprunde ist beendet, alle sehen wieder ihre Zahlen.');
+}
+// Die Krone (Sieger des letzten Mitratens, steht 30 Tage hinter der Begrüßung) von Hand entfernen.
+function kroneEntfernen() {
+  PropertiesService.getScriptProperties().deleteProperty(RUNDE_SIEGER_EIGENSCHAFT);
+  Logger.log('Die Krone ist entfernt.');
 }
 // Mitteilung an die eigenen Geräte schicken: Der Status je Gerät steht danach im Ausführungsprotokoll.
 function pushTestenMark() { pushTesten('Mark'); }

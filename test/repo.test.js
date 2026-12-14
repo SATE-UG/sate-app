@@ -938,7 +938,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
   assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
-  assert.match(sw, /const VERSION = 'v63';/);
+  assert.match(sw, /const VERSION = 'v64';/);
 });
 
 test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur das Tipp-Feld; die Runde endet mit der Präsentation', () => {
@@ -984,6 +984,9 @@ test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur 
   assert.match(praes, /\(f\.classList\.contains\('praes-bestenliste'\) \|\| f\.classList\.contains\('praes-sieger'\)\) && !rundeStand\(\)\.finale\) \{\s*p = S\.runde\.finale\(\);/);
   assert.match(praes, /if \(ruhig\(\)\) \{ e\.replaceChildren\(\); return; \}/, 'kein Konfetti bei „Bewegung reduzieren“');
   assert.match(runde, /if \(r\.finale\) return finale\(r\);/);
+  // Krone (v64, Mark): Wer das letzte Mitraten gewonnen hat, trägt sie hinter dem Namen in der Begrüßung
+  assert.match(lies('docs/ansichten.js'), /S\.fuellen\(S\.el\('name'\), Z\.name \|\| '', Z\.daten && Z\.daten\.krone === true\s*\? h\('span', \{ class: 'krone', role: 'img',/);
+  assert.match(css, /\.krone \{ display: inline-block;/);
   // Ausweg (Codex v61): Wer die Runde gestartet hat, kann sie auch als Gast beenden (Laptop neu geladen), erst beim zweiten Tippen
   assert.match(runde, /wurzel\.querySelector\('\.runde-ende'\)\.hidden = r\.leiter !== Z\.name;/);
   assert.match(runde, /knopf\.textContent = 'Wirklich beenden\? Noch einmal tippen';/);
