@@ -2076,19 +2076,6 @@ body.praes-laeuft { overflow: hidden; }
 .praes-folie.aktiv.verdeckt .praes-rect.geheim { transform: scaleY(0); transition: none; }
 /* Auch die Farbe verrät nichts: ein Verlust wird erst mit der Auflösung rot (Codex v58) */
 .praes-folie.verdeckt .praes-zahl.praes-minus { color: var(--text); }
-/* Bühne (seit v61, buehne.js): Mit #praesentation in der Adresse steht statt der App nur ein schwarzer Startbildschirm da.
-   Die App darunter ist angemeldet unsichtbar und nicht bedienbar, damit beim Teilen des Bildschirms keine Zahl zu sehen ist.
-   Abgemeldet bleibt die Anmeldung sichtbar (ohne sie geht nichts). */
-.buehne-seite { position: fixed; inset: 0; z-index: 250; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh;
-  padding: 24px; background: #000000; color: var(--text); text-align: center; }
-.buehne-seite .praes-logo { margin-bottom: 0; }
-.buehne-seite .praes-unter { margin: 0; }
-.buehne-seite .knopf { width: auto; min-width: 280px; padding: 0 28px; }
-.buehne-app { margin-top: 2vh; padding: 8px 12px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--leise); text-decoration: underline; cursor: pointer; }
-.buehne-app:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 8px; }
-html.buehne body.mit-leiste .seite, html.buehne body.mit-leiste .leiste { visibility: hidden; }
-html.buehne body:not(.mit-leiste) .buehne-seite { display: none; }
-
 /* Tipprunde zur Präsentation, Modus der Gäste (seit v59, runde.js): liegt über der ganzen App, schwarz und ruhig wie die
    Präsentation selbst. Oben Logo und Titel, in der Mitte die Frage mit dem Tipp-Feld bzw. die Auflösung, unten der Platz. */
 body.runde-laeuft { overflow: hidden; }

@@ -119,7 +119,6 @@
       document.body.classList.add('runde-laeuft');
       S.el('app').inert = true;
       S.el('leiste').inert = true;
-      if (S.el('buehne')) S.el('buehne').inert = true; // der Startbildschirm der Präsentation liegt darunter (buehne.js)
       bild = '';
       aendern = false;
       fehlerText = '';
@@ -155,7 +154,6 @@
     document.body.classList.remove('runde-laeuft');
     S.el('app').inert = false;
     S.el('leiste').inert = false;
-    if (S.el('buehne')) S.el('buehne').inert = false;
     // Die Zahlen sind wieder frei: frisch laden (der gespeicherte Stand ist gelöscht), auch den Verlauf fürs Lager
     if (Z.code && typeof S.laden === 'function') S.laden();
     if (Z.code && typeof S.verlaufLaden === 'function') S.verlaufLaden();
@@ -417,7 +415,7 @@
       clearTimeout(uhr);
       gilt = ++folge;
       stand = null;
-      if (wurzel) { wurzel.remove(); wurzel = null; document.body.classList.remove('runde-laeuft'); S.el('app').inert = false; S.el('leiste').inert = false; if (S.el('buehne')) S.el('buehne').inert = false; }
+      if (wurzel) { wurzel.remove(); wurzel = null; document.body.classList.remove('runde-laeuft'); S.el('app').inert = false; S.el('leiste').inert = false; }
       if (hoerer) hoerer(null);
       planen(RUHE_MS);
     },
