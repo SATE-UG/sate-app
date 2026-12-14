@@ -105,6 +105,7 @@ function umgebung(k, extra) {
     sha256Hex: sha256Hex,
     kennzahlen: () => { zaehler.kennzahlen++; return { bestand: 8041, reichweite: '7,3' }; },
     jetzt: () => new Date('2026-11-08T15:00:00Z'),
+    eigenschaften: () => ({}), // keine Tipprunde (RundeLogik.js)
   }, extra || {});
   return { u, zaehler };
 }

@@ -19,10 +19,11 @@ const KONSTANTEN = [
   'AUFGABEN_TAB', 'AUFGABEN_KOPF', 'AU_FORMATE', 'MAX_AUFGABE_TITEL', 'MAX_AUFGABE_NOTIZ',
   'PUSH_PRIVAT_EIGENSCHAFT', 'PUSH_OEFFENTLICH_EIGENSCHAFT', 'PUSH_PRAEFIX', 'PUSH_KONTAKT', 'MAX_PUSH_GERAETE',
   'PUSH_TOKEN_SEKUNDEN', 'FEHLER_PUSH_EINRICHTUNG', 'P256_P', 'P256_N', 'P256_B', 'P256_GX', 'P256_GY',
+  'RUNDE_EIGENSCHAFT', 'RUNDE_PULS_MS', 'RUNDE_PULS_SCHREIBEN_MS', 'RUNDE_MAX_FRAGEN', 'RUNDE_MAX_BYTES', 'FEHLER_RUNDE_LAEUFT', 'FEHLER_RUNDE_KEINE', 'FEHLER_RUNDE_LEITUNG',
 ];
 
 const REIN = ['Konfig.js', 'Logik.js', 'LagerLogik.js', 'VerkaufLogik.js', 'UebersichtLogik.js', 'SchreibLogik.js', 'AufgabenLogik.js',
-  'PushLogik.js'];
+  'PushLogik.js', 'RundeLogik.js'];
 const ALLE = REIN.concat(['Api.js']);
 
 function lade(globals, dateien, zusatz) {

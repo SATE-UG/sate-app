@@ -7,6 +7,10 @@
 // Lager) ist die Zahl dieses Jahres zuerst von Rauch verhüllt, der Rest der Folie (z. B. die Vorjahre) steht schon da.
 // Der nächste Klick löst auf: Der Rauch verzieht sich, die Zahl taucht auf und zählt hoch, ihre Balken bauen sich auf.
 // Weiter mit Pfeil rechts, Leertaste oder Klick, zurück mit Pfeil links, Ende mit Esc.
+// Seit v59 mit Tipprunde (Mark: „wie bei Menti … Bestenliste … wie nah man dran war“): Auf der ersten Folie startet
+// „Mitraten starten“ eine Runde (runde.js, api/src/RundeLogik.js). Dann tippen alle anderen am Handy, solange die Zahl
+// verhüllt ist; die Folie zeigt, wer schon getippt hat. Nach der Auflösung folgt je Frage eine Folie mit den Tipps
+// (der beste zuerst, Punkte nach Abstand), vor dem Schluss die Bestenliste. Die Runde endet mit der Präsentation.
 (function () {
   'use strict';
 
@@ -27,6 +31,22 @@
   let flimmer = 0;    // Uhr für die wechselnden Ziffern unter dem Rauch, solange eine Zahl verhüllt ist
   let gezeigt = null; // das Jahr, dessen Folien gerade stehen
   let abdruck = '';   // die Zahlen dieser Folien als Text: Nur wenn sie sich ändern, wird neu gebaut
+  // Tipprunde (seit v59)
+  let mitRunde = false; // die Folien stehen mit Tipp-Folien und Bestenliste
+  let eigene = false;   // die laufende Runde hat diese Präsentation gestartet
+  let startet = false;  // „Mitraten starten“ ist unterwegs
+  let rundeFehler = ''; // Meldung auf der ersten Folie (Start nicht geklappt)
+  let fragen = [];      // die Fragen der gebauten Folien: [{ id, titel, einheit, vorzeichen, loesung }]
+  let startNr = 0;      // welcher Start gerade gilt (ein Start, der nach dem Schließen ankommt, wird wieder beendet)
+  let befehle = 0;      // Befehle an die Runde, die unterwegs sind
+  let aufzuloesen = []; // Fragen, deren Zahl schon auf der Folie stand: Sie werden aufgelöst, auch wenn schon weitergeblättert ist
+  let gebaut = null;    // die Zahlen, aus denen die Folien zuletzt gebaut wurden (die Runde wertet nach genau diesen)
+  let endeUhr = 0;      // Uhr für „Noch einmal beendet …“
+  let endeBereit = false;
+  const leitet = () => !!S.runde && S.runde.leitet();
+  const rundeStand = () => (leitet() ? S.runde.stand() : null);
+  /** Zustand einer Frage in der laufenden Runde ('wartet', 'offen', 'aufgeloest') oder ''. */
+  const frageStand = (id) => { const r = rundeStand(); const x = r ? r.fragen.filter((q) => q.id === id)[0] : null; return x || null; };
 
   const folie = (klasse, ...kinder) => h('section', { class: 'praes-folie ' + klasse }, kinder);
   const label = (text) => h('p', { class: 'praes-label', text: text });
@@ -71,6 +91,148 @@
     return h('span', { class: p < 0 ? 'praes-minus' : 'praes-plus', text: H.prozentText(p) + ' zu ' + jahrDavor + (bis ? ' (bis ' + H.monatName(bis) + ')' : '') });
   }
 
+  // Tipprunde: was auf den Folien aus dem Stand der Runde entsteht ---------------------------------------------
+
+  /** Inhalt nur ersetzen, wenn er sich geändert hat (der Stand kommt alle paar Sekunden, Balken sollen nicht neu starten). */
+  function fuellenWennNeu(e, bild, bau) {
+    if (e.dataset.bild === bild) return;
+    e.dataset.bild = bild;
+    S.fuellen(e, bau());
+  }
+
+  /**
+   * Namen als Plaketten in `e`. Kommt nur jemand dazu, wird nur die neue Plakette angehängt (sie ploppt auf, die anderen
+   * bleiben ruhig stehen); sonst neu gebaut. Ohne Namen steht `leer` da.
+   */
+  function personen(e, namen, leer) {
+    const da = Array.from(e.querySelectorAll('.praes-person')).map((x) => x.textContent);
+    const plakette = (n) => h('span', { class: 'praes-person', text: n });
+    if (!namen.length) {
+      if (da.length || !e.firstChild) S.fuellen(e, h('span', { class: 'praes-leise praes-puls', text: leer }));
+      return;
+    }
+    if (da.length && da.length <= namen.length && da.every((n, i) => namen[i] === n)) e.append(...namen.slice(da.length).map(plakette));
+    else S.fuellen(e, namen.map(plakette));
+  }
+
+  /** Erste Folie: Knopf zum Starten bzw. wer dabei ist. */
+  function mitratenZeichnen(e) {
+    const r = mitRunde ? rundeStand() : null;
+    fuellenWennNeu(e, JSON.stringify([!!r, startet, rundeFehler]), () => {
+      if (r) {
+        return [h('p', { class: 'praes-unter', text: 'Mitraten läuft. Öffnet jetzt die SATE-App am Handy.' }),
+          h('p', { class: 'praes-dabei' }),
+          h('button', { type: 'button', class: 'chip', text: 'Mitraten beenden', onclick: rundeBeenden })];
+      }
+      return [h('button', { type: 'button', class: 'chip', disabled: startet, text: startet ? 'Startet …' : 'Mitraten starten', onclick: rundeStarten }),
+        rundeFehler ? h('p', { class: 'praes-unter praes-minus', role: 'alert', text: rundeFehler }) : null];
+    });
+    const dabei = e.querySelector('.praes-dabei');
+    if (dabei && r) personen(dabei, r.dabei, 'Noch niemand dabei');
+  }
+
+  /** Alles, was vom Stand der Runde abhängt, auf den Folien nachziehen. */
+  function rundeZeichnen() {
+    if (!wurzel) return;
+    const r = mitRunde ? rundeStand() : null;
+    const m = wurzel.querySelector('.praes-mitraten');
+    if (m) mitratenZeichnen(m);
+    wurzel.querySelectorAll('.praes-getippt').forEach((e) => {
+      const q = r ? r.fragen.filter((x) => x.id === e.dataset.frage)[0] : null;
+      if (!r) { e.replaceChildren(); return; }
+      // Wer getippt hat, erscheint als Plakette (der Name ploppt auf, sobald der Tipp da ist)
+      personen(e, q ? q.getippt : [], 'Jetzt am Handy tippen');
+      e.setAttribute('aria-label', q && q.getippt.length ? 'Getippt haben: ' + q.getippt.join(', ') : 'Noch kein Tipp');
+    });
+    wurzel.querySelectorAll('.praes-tippliste').forEach((e) => {
+      const q = r ? r.fragen.filter((x) => x.id === e.dataset.frage)[0] : null;
+      const frage = fragen.filter((x) => x.id === e.dataset.frage)[0];
+      const einheit = frage && frage.einheit ? ' ' + frage.einheit : '';
+      fuellenWennNeu(e, JSON.stringify(q ? [q.zustand, q.ergebnis] : null), () => {
+        if (!q || q.zustand !== 'aufgeloest') return h('p', { class: 'praes-unter', text: 'Noch nicht aufgelöst.' });
+        if (!q.ergebnis.length) return h('p', { class: 'praes-unter', text: 'Kein Tipp abgegeben.' });
+        // Der beste Tipp steht oben und erscheint zuletzt
+        const zeilen = q.ergebnis.slice(0, 8);
+        return reihen(zeilen.map((x, i) => ({ name: x.name, nr: i + 1, wert: x.punkte, klasse: i === 0 ? 'hell' : '', sieger: i === 0, spaet: zeilen.length - 1 - i,
+          text: zahl(x.tipp) + einheit, zusatz: h('span', { class: 'praes-trend praes-plus', text: '+' + zahl(x.punkte) }) })), 'Tipps, der beste zuerst', 100);
+      });
+    });
+    const b = wurzel.querySelector('.praes-bestliste');
+    if (b) {
+      fuellenWennNeu(b, JSON.stringify(r ? r.rangliste : null), () => {
+        const liste = r ? r.rangliste.filter((x) => x.tipps > 0) : [];
+        if (!liste.length) return h('p', { class: 'praes-unter', text: 'Noch keine Punkte.' });
+        // Von hinten nach vorn: Platz 1 erscheint zuletzt
+        const zeilen = liste.slice(0, 8);
+        return reihen(zeilen.map((x, i) => ({ name: x.name, nr: x.platz, wert: x.punkte, klasse: x.platz === 1 ? 'hell' : '', sieger: x.platz === 1, spaet: zeilen.length - 1 - i,
+          text: zahl(x.punkte) + (x.punkte === 1 ? ' Punkt' : ' Punkte') })), 'Bestenliste');
+      });
+    }
+  }
+
+  async function rundeStarten(ev) {
+    if (ev) ev.stopPropagation();
+    if (!S.runde || startet || !fragen.length) return;
+    const nr = ++startNr;
+    startet = true;
+    rundeFehler = '';
+    rundeZeichnen();
+    eigene = true; // die Antwort bringt den Stand, bevor dieses Versprechen erfüllt ist
+    const e = await S.runde.starten('Jahresrückblick ' + gezeigt, fragen);
+    // Inzwischen geschlossen (oder neu geöffnet): Die Runde gehört zu keiner laufenden Präsentation mehr, also gleich wieder beenden
+    if (nr !== startNr || !wurzel) { if (e.ok && e.runde) S.runde.beenden(e.runde.id); return; }
+    startet = false;
+    if (!e.ok) { eigene = false; rundeFehler = e.meldung || 'Das Mitraten ließ sich nicht starten.'; }
+    rundeGeaendert();
+  }
+
+  /**
+   * Die Runde auf den Stand der gezeigten Folie bringen: Ist deren Zahl verhüllt, ist ihre Frage offen für Tipps; steht die
+   * Zahl da, ist sie aufgelöst. Läuft nach jedem Folienwechsel und nach jedem Abruf, so holt sich ein Befehl, der nicht
+   * ankam, von selbst nach. Solange ein Befehl unterwegs ist, wartet der nächste.
+   */
+  function rundeAbgleichen() {
+    if (!wurzel || !mitRunde || !leitet() || befehle > 0) return;
+    const f = folien[stelle];
+    const id = f ? f.dataset.frage : '';
+    let p = null;
+    // Zuerst, was schon auf einer Folie zu sehen war und noch nicht aufgelöst ist (auch wenn inzwischen weitergeblättert wurde)
+    aufzuloesen = aufzuloesen.filter((x) => { const q = frageStand(x); return !!q && q.zustand !== 'aufgeloest'; });
+    if (aufzuloesen.length) p = S.runde.aufloesen(aufzuloesen[0]);
+    else if (id) {
+      const q = frageStand(id);
+      const dran = rundeStand().aktiv === id;
+      if (f.classList.contains('verdeckt')) { if (!q || q.zustand !== 'offen' || !dran) p = S.runde.frage(id); }
+      else if (!dran) p = S.runde.frage(id); // zurück auf einer aufgelösten Frage: Die Handys zeigen wieder diese
+    }
+    if (!p) return;
+    befehle++;
+    // Nach einem Erfolg gleich weiter abgleichen; nach einem Fehler erst mit dem nächsten Abruf (sonst liefe ohne Netz eine Schleife)
+    p.then((e) => { befehle = Math.max(0, befehle - 1); if (e && e.ok) rundeAbgleichen(); }, () => { befehle = Math.max(0, befehle - 1); });
+  }
+
+  function rundeBeenden(ev) {
+    if (ev) ev.stopPropagation();
+    eigene = false;
+    if (leitet()) S.runde.beenden(); // die Antwort kommt über rundeGeaendert und baut die Folien ohne Runde
+  }
+
+  /** Neuer Stand der Runde (runde.js ruft das nach jedem Abruf): Folien mit oder ohne Tipp-Folien, Inhalte nachziehen. */
+  function rundeGeaendert() {
+    if (!wurzel) return;
+    // Eine Runde, die nicht von hier stammt (z. B. Seite neu geladen): beenden, diese Präsentation beginnt ohne
+    if (leitet() && !eigene && !startet) { S.runde.beenden(); return; }
+    const an = leitet() && eigene;
+    if (an !== mitRunde) {
+      aufzuloesen = []; // gehört zur Runde von eben, nicht zu einer neuen
+      // Mit Runde aus genau den Zahlen, deren Lösungen beim Start mitgingen; ohne Runde wieder aus dem neuesten Stand
+      const d = an && gebaut ? gebaut : S.jahresZahlen(gezeigt);
+      if (d) umbauen(d);
+    }
+    rundeZeichnen();
+    rundeAbgleichen();
+  }
+
   /** Balken, der sich aufbaut: Breite bzw. Höhe in Prozent und die Verzögerung per CSSOM (die CSP erlaubt keine style-Attribute). */
   function balken(klasse, anteil, hoch, nr) {
     const e = h('i', { class: 'praes-wachs ' + (hoch ? 'hoch ' : '') + (klasse || '') });
@@ -80,13 +242,18 @@
   }
 
   /** Zeilen mit Balken: [{ name, wert, text, klasse, zusatz }], der größte Wert füllt die Breite. */
-  function reihen(liste, titel) {
-    const hoch = liste.reduce((x, r) => Math.max(x, Math.abs(r.wert)), 0);
+  function reihen(liste, titel, fest) {
+    const hoch = typeof fest === 'number' ? fest : liste.reduce((x, r) => Math.max(x, Math.abs(r.wert)), 0);
     return h('div', { class: 'praes-rang', role: 'img', 'aria-label': titel + ': ' + liste.map((r) => r.name + ' ' + r.text).join(', ') },
-      liste.map((r, i) => h('div', { class: 'praes-reihe' + (r.klasse ? ' ' + r.klasse : '') + (r.geheim ? ' geheim-zeile' : '') },
-        h('span', { class: 'praes-name' }, r.nr ? h('span', { class: 'praes-nr', text: String(r.nr) }) : null, r.name),
-        h('span', { class: 'praes-strich' }, balken(r.klasse, hoch > 0 ? (Math.abs(r.wert) / hoch) * 100 : 0, false, i)),
-        h('span', { class: 'praes-menge' }, r.text, r.zusatz || null))));
+      liste.map((r, i) => {
+        const z = h('div', { class: 'praes-reihe' + (r.klasse ? ' ' + r.klasse : '') + (r.geheim ? ' geheim-zeile' : '') + (r.sieger ? ' sieger' : '') },
+          h('span', { class: 'praes-name' }, r.nr ? h('span', { class: 'praes-nr', text: String(r.nr) }) : null, r.name),
+          h('span', { class: 'praes-strich' }, balken(r.klasse, hoch > 0 ? (Math.abs(r.wert) / hoch) * 100 : 0, false, i)),
+          h('span', { class: 'praes-menge' }, r.text, r.zusatz || null));
+        // Tipps und Bestenliste (v59): Die Zeilen erscheinen nacheinander, `spaet` = wie viele vor dieser dran sind
+        if (typeof r.spaet === 'number') z.style.setProperty('--r', String(r.spaet));
+        return z;
+      }));
   }
 
   /** Monate: je Monat zwei Säulen (Vorjahr blass, dieses Jahr), der beste Monat hervorgehoben. */
@@ -176,10 +343,26 @@
 
   /** Alle Folien eines Jahres aus den Zahlen der App. Was es für das Jahr nicht gibt, fällt weg. */
   function bauen(d) {
+    fragen = [];
+    /**
+     * Folie zum Mitraten, die auch eine Frage der Tipprunde ist. Mit laufender Runde folgt ihr eine Folie mit den Tipps.
+     * `f` null (die Zahl gibt es nicht) → nichts.
+     */
+    const quiz = (f, id, titel, einheit, loesung, vorzeichen) => {
+      if (!f) return [];
+      raetsel(f);
+      f.dataset.frage = id;
+      fragen.push({ id: id, titel: titel, einheit: einheit || '', vorzeichen: !!vorzeichen, loesung: Math.round(loesung) });
+      return mitRunde ? [f, folie('praes-tipps-' + id + ' praes-tipps', label('Eure Tipps'),
+        unter(h('strong', { text: titel }), ': ' + zahl(loesung) + (einheit ? ' ' + einheit : '')),
+        h('div', { class: 'praes-tippliste', 'data-frage': id }))] : [f];
+    };
+    /** Zeile unter der verhüllten Zahl: wer schon getippt hat (nur mit Runde, füllt rundeZeichnen). */
+    const getippt = (id) => (mitRunde ? h('p', { class: 'praes-unter praes-getippt', 'data-frage': id }) : null);
     const su = d.summe;
     const v = d.vergleich;
     const g = d.gewinn;
-    const jahrWahl = d.jahre.length > 1 ? h('div', { class: 'praes-jahre', role: 'group', 'aria-label': 'Jahr' }, d.jahre.map((j) => h('button', {
+    const jahrWahl = d.jahre.length > 1 && !mitRunde ? h('div', { class: 'praes-jahre', role: 'group', 'aria-label': 'Jahr' }, d.jahre.map((j) => h('button', {
       type: 'button', class: 'chip', 'aria-pressed': j === d.jahr ? 'true' : 'false', text: String(j), onclick: (ev) => { ev.stopPropagation(); zeigen(j); } }))) : null;
     const rang = (gruppen, anzahl, mitAnteil) => gruppen.filter((x) => x.flaschen > 0).slice(0, anzahl).map((x, i) => ({
       name: x.name, nr: mitAnteil ? 0 : i + 1, wert: x.flaschen, klasse: i === 0 ? 'hell' : '',
@@ -192,24 +375,41 @@
     const ganzJahre = g && d.gewinne.length > 1 ? gewinnJahre(d) : null;
     // Zwei Bilder übereinander: verhüllt das der Jahre davor, aufgelöst das ganze
     const bildJahre = ganzJahre ? h('div', { class: 'praes-gewinn-huelle' }, gewinnJahre(d, true), ganzJahre) : null;
-    return [
+    // Seit v59: neue Kunden (im Vergleichsfenster des Vorjahrs keine Flaschen) und die Einsätze mit der Ape
+    const neue = v ? d.kunden.filter((x) => x.neu && x.flaschen > 0) : [];
+    const ape = d.ape && d.ape.einsaetze.length ? d.ape : null;
+    const gewinnTitel = g ? 'Gewinn ' + d.jahr + (g.unvollstaendig ? ', unvollständig' : g.fertig ? '' : ', vorläufig') : '';
+    return [].concat(
       folie('praes-titel',
         h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }),
         h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Jahresrückblick' }), ' ' + d.jahr),
         unter(d.laeuft ? 'Stand ' + H.datumText(d.heute) : 'Das ganze Jahr'),
-        jahrWahl),
-      su ? raetsel(folie('praes-flaschen praes-mitte', label('Verkaufte Flaschen ' + d.jahr), gross(su.flaschen),
+        jahrWahl,
+        S.runde ? h('div', { class: 'praes-mitraten' }) : null),
+      quiz(su ? folie('praes-flaschen praes-mitte', label('Verkaufte Flaschen ' + d.jahr), gross(su.flaschen), getippt('flaschen'),
         geheim(v ? trend(v.flaschen, v.jahr, d.laeuft ? v.bis : null) : null),
-        jahresSaeulen(d.reihe, d.jahr, 'flaschen', (x) => zahl(x), 'Flaschen'))) : null,
-      su ? raetsel(folie('praes-umsatz praes-mitte', label('Umsatz ' + d.jahr), gross(su.umsatz, '€'),
+        jahresSaeulen(d.reihe, d.jahr, 'flaschen', (x) => zahl(x), 'Flaschen')) : null, 'flaschen', 'Verkaufte Flaschen ' + d.jahr, '', su ? su.flaschen : 0),
+      quiz(su ? folie('praes-umsatz praes-mitte', label('Umsatz ' + d.jahr), gross(su.umsatz, '€'), getippt('umsatz'),
         geheim(v ? trend(v.umsatz, v.jahr, d.laeuft ? v.bis : null) : null),
-        jahresSaeulen(d.reihe, d.jahr, 'umsatz', (x) => H.euroFormat(x), 'Umsatz'))) : null,
+        jahresSaeulen(d.reihe, d.jahr, 'umsatz', (x) => H.euroFormat(x), 'Umsatz')) : null, 'umsatz', 'Umsatz ' + d.jahr, '€', su ? su.umsatz : 0),
       monatsFolie(d),
       verlaufFolie(d),
-      g ? raetsel(folie('praes-gewinn praes-mitte', label('Gewinn ' + d.jahr + (g.unvollstaendig ? ', unvollständig' : g.fertig ? '' : ', vorläufig')),
-        gross(g.gewinn, '€', g.gewinn < 0 ? 'praes-minus' : ''),
+      kanaele.length ? folie('praes-kanaele', label('Wo wir verkaufen'), reihen(kanaele, 'Kanäle nach Flaschen'), vortext ? unter('Anteil an den Flaschen, daneben die ' + vortext) : null) : null,
+      // Unterwegs mit der Ape: je Einsatz (im Sheet der Kunde im Kanal „Ape“) die Flaschen, der größte zuerst
+      ape ? folie('praes-ape', label('Mit der Ape unterwegs ' + d.jahr),
+        reihen(ape.einsaetze.slice(0, 5).map((x, i) => ({ name: x.name, nr: i + 1, wert: x.flaschen, klasse: i === 0 ? 'hell' : '', text: zahl(x.flaschen) })), 'Einsätze der Ape nach Flaschen'),
+        unter(h('strong', { text: zahl(ape.flaschen) + ' Flaschen' }), ape.einsaetze.length === 1 ? ' bei einem Einsatz' : ' bei ' + zahl(ape.einsaetze.length) + ' Einsätzen')) : null,
+      quiz(su && istZahl(su.kunden) && su.kunden > 0 ? folie('praes-kundenzahl praes-mitte', label('Kunden ' + d.jahr), gross(su.kunden), getippt('kunden'),
+        geheim(neue.length ? (neue.length === 1 ? 'Einer davon ist neu' : zahl(neue.length) + ' davon sind neu') : null),
+        jahresSaeulen(d.reihe, d.jahr, 'kunden', (x) => zahl(x), 'Kunden')) : null, 'kunden', 'Kunden ' + d.jahr, '', su ? su.kunden : 0),
+      kunden.length ? folie('praes-kunden', label('Unsere größten Kunden ' + d.jahr), reihen(kunden, 'Kunden nach Flaschen'), vortext ? unter('Flaschen, daneben die ' + vortext) : null) : null,
+      neue.length ? folie('praes-neu', label('Neu dabei ' + d.jahr),
+        reihen(neue.slice(0, 5).map((x, i) => ({ name: x.name, nr: i + 1, wert: x.flaschen, klasse: i === 0 ? 'hell' : '', text: zahl(x.flaschen) })), 'Neue Kunden nach Flaschen'),
+        unter(neue.length > 5 ? 'Flaschen, die fünf größten von ' + zahl(neue.length) + ' neuen Kunden' : 'Flaschen')) : null,
+      quiz(g ? folie('praes-gewinn praes-mitte', label(gewinnTitel),
+        gross(g.gewinn, '€', g.gewinn < 0 ? 'praes-minus' : ''), getippt('gewinn'),
         // Die Jahre als Säulen, auch unter der Nulllinie; die Säule des Jahres erscheint erst mit der Auflösung
-        bildJahre, bildJahre && sternchen ? h('p', { class: 'praes-fussnote', text: '* vorläufig' }) : null)) : null,
+        bildJahre, bildJahre && sternchen ? h('p', { class: 'praes-fussnote', text: '* vorläufig' }) : null) : null, 'gewinn', gewinnTitel, '€', g ? g.gewinn : 0, true),
       g && istZahl(g.einnahmen) && istZahl(g.kosten) && g.einnahmen > 0 ? folie('praes-geld', label('Einnahmen und Kosten ' + d.jahr), reihen([
         { name: 'Einnahmen', wert: g.einnahmen, text: H.euroFormat(g.einnahmen), klasse: 'hell' },
         { name: 'Kosten', wert: Math.max(0, g.kosten), text: H.euroFormat(g.kosten), klasse: '' },
@@ -217,12 +417,12 @@
       d.kategorien.length ? folie('praes-kosten', label('Wohin das Geld geht ' + d.jahr),
         reihen(d.kategorien.map((x, i) => ({ name: x.name || 'Ohne Namen', wert: x.netto, text: H.euroFormat(x.netto), klasse: i === 0 ? 'hell' : '' })), 'Sonstige Kosten nach Kategorie'),
         unter('Sonstige Kosten, die größten Posten')) : null,
-      kanaele.length ? folie('praes-kanaele', label('Wo wir verkaufen'), reihen(kanaele, 'Kanäle nach Flaschen'), vortext ? unter('Anteil an den Flaschen, daneben die ' + vortext) : null) : null,
-      kunden.length ? folie('praes-kunden', label('Unsere größten Kunden ' + d.jahr), reihen(kunden, 'Kunden nach Flaschen'), vortext ? unter('Flaschen, daneben die ' + vortext) : null) : null,
       // Der Bestand steht gleich da (Mark: hier braucht es kein Raten)
       istZahl(d.bestand) ? folie('praes-lager praes-mitte', label('Im Lager'), gross(d.bestand, 'Flaschen'), unter('Stand ' + H.datumText(d.heute))) : null,
+      mitRunde ? folie('praes-bestenliste', label('Bestenliste'), h('div', { class: 'praes-bestliste' }),
+        unter('100 Punkte je Frage, für jedes Prozent daneben einen weniger')) : null,
       folie('praes-ende', h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }), h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Trink' }), ' SATE!'), unter('Danke.')),
-    ].filter(Boolean);
+    ).filter(Boolean);
   }
 
   /** Die großen Zahlen der gezeigten Folie von 0 hochzählen (bei „Bewegung reduzieren“ stehen sie gleich da). */
@@ -263,7 +463,9 @@
     stelle = Math.max(0, Math.min(folien.length - 1, n));
     folien.forEach((f, i) => {
       const da = i === stelle;
-      const zu = da && !!verhuellt && f.dataset.raetsel === 'ja';
+      // Eine Frage, die in der Runde schon aufgelöst ist, wird nicht noch einmal verhüllt (am Handy steht die Lösung)
+      const schonAuf = mitRunde && !!f.dataset.frage && ((frageStand(f.dataset.frage) || {}).zustand === 'aufgeloest' || aufzuloesen.indexOf(f.dataset.frage) >= 0);
+      const zu = da && !!verhuellt && f.dataset.raetsel === 'ja' && !schonAuf;
       f.classList.toggle('aktiv', da);
       // Eine Folie, die gerade verlassen wird, bleibt verhüllt, bis sie ausgeblendet ist (Codex v56)
       if (da) f.classList.toggle('verdeckt', zu);
@@ -280,6 +482,30 @@
     wurzel.querySelector('.praes-stelle').textContent = 'Folie ' + (stelle + 1) + ' von ' + folien.length + (zu ? '. Die Zahl ist noch verhüllt, weiter löst auf.' : '');
     cancelAnimationFrame(lauf);
     if (zu) flimmern(f); else { flimmern(null); zaehlen(f); }
+    // Tipprunde: verhüllt ist die Frage offen für Tipps, sobald die Zahl dasteht, ist sie aufgelöst
+    if (mitRunde && f.dataset.frage && !zu && aufzuloesen.indexOf(f.dataset.frage) < 0) aufzuloesen.push(f.dataset.frage);
+    rundeAbgleichen();
+  }
+
+  /**
+   * Die Folien neu bauen (neue Zahlen, Runde gestartet oder beendet) und an derselben Stelle bleiben: Dieselbe Folie
+   * behält ihren Zustand; gibt es sie nicht mehr, beginnt die Ersatzfolie verhüllt.
+   */
+  function umbauen(d) {
+    const name = folien[stelle] ? folien[stelle].className.split(' ')[1] : '';
+    const zu = !!folien[stelle] && folien[stelle].classList.contains('verdeckt');
+    const f = document.activeElement;
+    const jahrFokus = f && f.closest && f.closest('.praes-jahre') ? f.textContent : '';
+    mitRunde = leitet() && eigene;
+    gebaut = d;
+    folien = bauen(d);
+    wurzel.querySelector('.praes-buehne').replaceChildren(...folien);
+    wurzel.querySelector('.praes-punkte').replaceChildren(...folien.map(() => h('span', { class: 'praes-punkt' })));
+    rundeZeichnen();
+    const neu = folien.findIndex((x) => x.classList.contains(name));
+    gehe(neu >= 0 ? neu : Math.min(stelle, folien.length - 1), neu >= 0 ? zu : true);
+    const knopf = jahrFokus ? Array.from(wurzel.querySelectorAll('.praes-folie.aktiv .praes-jahre button')).find((b) => b.textContent === jahrFokus) : null;
+    if (knopf) knopf.focus({ preventScroll: true });
   }
 
   /** Weiter: erst die verhüllte Zahl der Folie auflösen, dann zur nächsten Folie (deren Zahl wieder verhüllt ist). */
@@ -298,12 +524,16 @@
   function zeigen(jahr) {
     const d = S.jahresZahlen(jahr);
     if (!d || !wurzel) return false;
+    if (startet || mitRunde) return false; // mit Tipprunde bleibt das Jahr, die Lösungen stehen fest
     gezeigt = jahr;
     abdruck = JSON.stringify(d);
+    mitRunde = leitet() && eigene;
+    gebaut = d;
     folien = bauen(d);
     stelle = 0;
     wurzel.querySelector('.praes-buehne').replaceChildren(...folien);
     wurzel.querySelector('.praes-punkte').replaceChildren(...folien.map(() => h('span', { class: 'praes-punkt' })));
+    rundeZeichnen();
     gehe(0);
     // Der Knopf des gewählten Jahrs ist neu gebaut: Fokus zurück auf die Präsentation, nicht hinter sie (Codex v54)
     if (!wurzel.contains(document.activeElement)) wurzel.focus({ preventScroll: true });
@@ -312,7 +542,7 @@
 
   function taste(ev) {
     if (!wurzel) return;
-    if (ev.key === 'Escape') { ev.preventDefault(); beenden(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); beendenFragen(); return; }
     if (ev.target && ev.target.closest && ev.target.closest('button') && (ev.key === ' ' || ev.key === 'Enter')) return; // Knopf selbst bedienen
     if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown' || ev.key === 'PageDown' || ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); weiter(); }
     else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' || ev.key === 'PageUp' || ev.key === 'Backspace') { ev.preventDefault(); zurueck(); }
@@ -329,7 +559,22 @@
   }
 
   function vollbildWechsel() {
-    if (wurzel && !document.fullscreenElement && wurzel.dataset.vollbild === 'ja') beenden();
+    if (!wurzel || document.fullscreenElement || wurzel.dataset.vollbild !== 'ja') return;
+    // Mit laufender Tipprunde beendet Esc im Vollbild nur das Vollbild: Ein versehentlicher Druck soll die Runde nicht kosten
+    if (mitRunde) { delete wurzel.dataset.vollbild; return; }
+    beenden();
+  }
+
+  /** Beenden über Esc oder den Knopf: Mit laufender Tipprunde erst beim zweiten Mal (die Punkte wären sonst weg). */
+  function beendenFragen() {
+    if (!wurzel) return;
+    if (!mitRunde || endeBereit) return beenden();
+    endeBereit = true;
+    const hinweis = wurzel.querySelector('.praes-hinweis');
+    hinweis.textContent = 'Noch einmal beendet die Präsentation und das Mitraten.';
+    hinweis.hidden = false;
+    clearTimeout(endeUhr);
+    endeUhr = setTimeout(() => { endeBereit = false; if (wurzel) wurzel.querySelector('.praes-hinweis').hidden = true; }, 4000);
   }
 
   function beenden() {
@@ -340,6 +585,18 @@
     cancelAnimationFrame(lauf);
     clearInterval(flimmer);
     flimmer = 0;
+    clearTimeout(endeUhr);
+    endeBereit = false;
+    // Tipprunde: endet mit der Präsentation, die anderen sehen wieder ihre Zahlen
+    if (S.runde) { S.runde.hoeren(null); if (eigene && leitet()) S.runde.beenden(); }
+    eigene = false;
+    mitRunde = false;
+    startet = false;
+    startNr++;
+    befehle = 0;
+    aufzuloesen = [];
+    gebaut = null;
+    rundeFehler = '';
     document.removeEventListener('keydown', taste, true);
     document.removeEventListener('fullscreenchange', vollbildWechsel);
     if (document.fullscreenElement && typeof document.exitFullscreen === 'function') document.exitFullscreen().catch(() => {});
@@ -358,22 +615,13 @@
    */
   S.praesentationAuffrischen = function () {
     if (!wurzel || gezeigt === null) return;
+    // Mit Tipprunde bleiben die Folien, wie sie beim Start standen: Gewertet wird nach den Lösungen von da (Codex v59)
+    if (mitRunde || startet) return;
     const d = S.jahresZahlen(gezeigt);
     // Gleiche Zahlen (z. B. ein Abruf ohne Neues): nichts anfassen, sonst zählte die offene Zahl noch einmal von vorn (Codex v57)
     if (!d || JSON.stringify(d) === abdruck) return;
     abdruck = JSON.stringify(d);
-    const name = folien[stelle] ? folien[stelle].className.split(' ')[1] : '';
-    const zu = !!folien[stelle] && folien[stelle].classList.contains('verdeckt');
-    const f = document.activeElement;
-    const jahrFokus = f && f.closest && f.closest('.praes-jahre') ? f.textContent : '';
-    folien = bauen(d);
-    wurzel.querySelector('.praes-buehne').replaceChildren(...folien);
-    wurzel.querySelector('.praes-punkte').replaceChildren(...folien.map(() => h('span', { class: 'praes-punkt' })));
-    const neu = folien.findIndex((x) => x.classList.contains(name));
-    // Dieselbe Folie behält ihren Zustand; gibt es sie nicht mehr, beginnt die Ersatzfolie verhüllt
-    gehe(neu >= 0 ? neu : Math.min(stelle, folien.length - 1), neu >= 0 ? zu : true);
-    const knopf = jahrFokus ? Array.from(wurzel.querySelectorAll('.praes-folie.aktiv .praes-jahre button')).find((b) => b.textContent === jahrFokus) : null;
-    if (knopf) knopf.focus({ preventScroll: true });
+    umbauen(d);
   };
 
   /** Präsentation sofort beenden (auch beim Abmelden, damit keine Zahlen stehen bleiben; app.js). */
@@ -403,7 +651,8 @@
     vorher = document.activeElement;
     wurzel = h('div', { class: 'praes', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Präsentation', tabindex: '-1' },
       h('div', { class: 'praes-buehne', onclick: (ev) => { if (!ev.target.closest('button')) weiter(); } }),
-      h('button', { type: 'button', class: 'rund praes-zu', 'aria-label': 'Präsentation beenden', onclick: beenden }, S.icon('zu')),
+      h('button', { type: 'button', class: 'rund praes-zu', 'aria-label': 'Präsentation beenden', onclick: beendenFragen }, S.icon('zu')),
+      h('p', { class: 'praes-hinweis', role: 'status', hidden: true }),
       h('div', { class: 'praes-fuss' },
         h('button', { type: 'button', class: 'rund praes-pfeil', 'aria-label': 'Vorherige Folie', onclick: zurueck }, h('span', { class: 'chevron praes-links', 'aria-hidden': 'true' })),
         h('span', { class: 'praes-punkte', 'aria-hidden': 'true' }),
@@ -412,6 +661,8 @@
     document.body.append(wurzel);
     document.body.classList.add('praes-laeuft');
     zeigen(start);
+    // Tipprunde: Stand mithören und gleich nachfragen (läuft noch eine alte eigene Runde, wird sie beendet)
+    if (S.runde) { S.runde.hoeren(rundeGeaendert); S.runde.jetzt(); }
     document.addEventListener('keydown', taste, true);
     document.addEventListener('fullscreenchange', vollbildWechsel);
     // Vollbild, wo es geht; sonst füllt die Präsentation das Fenster

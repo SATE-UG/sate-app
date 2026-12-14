@@ -360,6 +360,8 @@
    */
   S.datenSetzen = function (u, name, ausSpeicher) {
     if (!H.uebersichtGueltig(u)) return false;
+    // Tipprunde (seit v59): Im Modus der Gäste wird keine Übersicht übernommen oder gespeichert, auch keine verspätete Antwort von vor der Runde
+    if (S.runde && S.runde.istGast()) return true;
     if (typeof name === 'string' && name) Z.name = name;
     if (!Z.daten || H.neuer(u.stand, Z.daten.stand)) {
       const d = Object.assign({}, u);
@@ -404,6 +406,12 @@
       Z.ladenNachholen = true; // kommt mit der Schreib-Antwort keine Übersicht (Fehler), lädt S.schreiben nach
       return;
     }
+    if (e.art === 'ok' && e.daten.gesperrt === true && S.runde) {
+      // Tipprunde zur Präsentation (seit v59): Für alle außer der Leitung gibt es solange keine Zahlen (runde.js)
+      if (typeof e.daten.name === 'string' && e.daten.name) Z.name = e.daten.name;
+      S.runde.gesperrt(e.daten);
+      return;
+    }
     if (e.art === 'ok') {
       if (S.datenSetzen(e.daten, e.daten.name)) return; // datenSetzen hat schon alles neu gezeichnet
       meldung('Die Antwort der Schnittstelle ist unvollständig. Bitte Mark Bescheid geben.');
@@ -444,6 +452,7 @@
     if (typeof S.aktivitaetZeigen === 'function') S.aktivitaetZeigen();
     const e = await S.anfrage('verlauf');
     if (nr !== verlaufNr || !Z.code) return; // inzwischen neu angestoßen oder abgemeldet
+    if (S.runde && S.runde.istGast()) { Z.verlaufLaedt = false; return; } // Tipprunde: nichts übernehmen (seit v59)
     Z.verlaufLaedt = false;
     if (e.art === 'ok' && Array.isArray(e.daten.eintraege)) {
       Z.verlauf = { eintraege: e.daten.eintraege, zeit: new Date().toISOString() };
@@ -478,6 +487,7 @@
       verkaufJahr: undefined, verkaufKanal: '', verkaufNach: 'kanal', verkaufAlle: false, aufgabenPerson: null, sitzung: Z.sitzung + 1 });
     S.bewegungNeu(); // die nächste Person sieht wieder alles einblenden
     if (typeof S.aufgabenVergessen === 'function') S.aufgabenVergessen();
+    if (S.runde) S.runde.vergessen(); // Tipprunde: Modus weg, kein Abruf mehr mit dem alten Code
     meldung('');
     S.frageSchliessen();
     S.blattSchliessen(true);
@@ -511,7 +521,12 @@
     eingabe.value = '';
     angemeldetZeigen(true);
     if (!S.speicher.schreiben(K.code, code)) meldung('Hinweis: Der Code kann auf diesem Gerät nicht gespeichert werden (privater Modus?).');
-    if (!S.datenSetzen(e.daten, e.daten.name)) meldung('Die Antwort der Schnittstelle ist unvollständig. Bitte Mark Bescheid geben.');
+    if (e.daten.gesperrt === true && S.runde) {
+      // Anmeldung mitten in einer Tipprunde: angemeldet, aber gleich im Präsentationsmodus
+      if (typeof e.daten.name === 'string' && e.daten.name) Z.name = e.daten.name;
+      S.renderAlle();
+      S.runde.gesperrt(e.daten);
+    } else if (!S.datenSetzen(e.daten, e.daten.name)) meldung('Die Antwort der Schnittstelle ist unvollständig. Bitte Mark Bescheid geben.');
     ansichtZeigen('uebersicht', { sofort: true });
   }
 

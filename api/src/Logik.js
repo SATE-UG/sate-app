@@ -127,7 +127,8 @@ function pingAntwort(name, bestandRoh, reichweiteRoh, jetzt) {
  *   tabellen() → Rohwerte der Tabs für uebersichtBauen(), datumText(date) → `JJJJ-MM-TT` in Europe/Berlin,
  *   tabWerte(name) → ein Tab als 2D-Array; für die Schreib-Aktionen zusätzlich die Funktionen aus schreibAktion(),
  *   für die Aufgaben die aus aufgabenAktion() (AufgabenLogik.js), für die Mitteilungen aufs Handy die aus pushAktion()
- *   und eigenschaften() → alle Skripteigenschaften als Objekt (PushLogik.js).
+ *   und eigenschaften() → alle Skripteigenschaften als Objekt (PushLogik.js), für die Tipprunde die aus rundeAktion()
+ *   (RundeLogik.js).
  * Das Sheet wird erst nach gültigem Code gelesen. Jede Übersicht, die an die App geht (Aktion `uebersicht` und die
  * frische `uebersicht` nach buchen, stornieren und verkaufStandort), bekommt über uebersichtMitPush() das Feld `push`.
  */
@@ -139,6 +140,13 @@ function bearbeiten(text, umgebung) {
   if (!salz) return { ok: false, fehler: FEHLER_CODE };
   const name = nameZumHash(umgebung.eintraege(), codeHash(salz, norm, umgebung.sha256Hex));
   if (name === null) return { ok: false, fehler: FEHLER_CODE };
+  // Tipprunde zur Präsentation (RundeLogik.js): Solange sie läuft, bekommen alle außer der Leitung keine Zahlen
+  const sperre = rundeSperre(a.aktion, name, umgebung);
+  if (sperre) return sperre;
+  if (RUNDE_AKTIONEN.indexOf(a.aktion) >= 0) {
+    const r = rundeAktion(a.aktion, a.daten, name, umgebung);
+    return r.ok ? Object.assign({ ok: true, name: name }, r) : r;
+  }
   if (a.aktion === 'ping') {
     const k = umgebung.kennzahlen();
     return pingAntwort(name, k.bestand, k.reichweite, umgebung.jetzt());

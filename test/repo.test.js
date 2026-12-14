@@ -224,7 +224,7 @@ test('PWA: Service Worker cacht alle Hüllen-Dateien, Version im Cache-Namen', (
 
 test('PWA: keine fremden Skripte, Code nie in URLs', () => {
   const skripte = ['docs/app.js', 'docs/kern.js', 'docs/ansichten.js', 'docs/eintragen.js', 'docs/aufgaben.js', 'docs/hilfen.js', 'docs/sw.js', 'docs/config.js',
-    'docs/gesten.js', 'docs/update.js', 'docs/breit.js', 'docs/praesentation.js'];
+    'docs/gesten.js', 'docs/update.js', 'docs/breit.js', 'docs/praesentation.js', 'docs/runde.js'];
   for (const d of ['docs/index.html'].concat(skripte)) {
     const t = lies(d);
     const urls = t.match(/https?:\/\/[^\s"'`)\\]+/g) || [];
@@ -903,14 +903,14 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(breit, /const grenzen = schnitte\(hoehen, dreiErlaubt && mqGross && mqGross\.matches \? 3 : 2\);/);
   assert.match(css, /@media \(min-width: 1840px\) \{\s*:root \{ --spalte: min\(1800px, calc\(100vw - var\(--seitenleiste\) - 96px\)\); \}\s*\.breit-raster\.drei \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
   // Präsentation: Zahlen nur aus dem Stand der App, Bedienung mit Tasten, Vollbild, Balken per CSSOM (CSP)
-  assert.match(html, /<script src="update\.js"><\/script>\s*<script src="praesentation\.js"><\/script>/);
+  assert.match(html, /<script src="update\.js"><\/script>\s*<script src="runde\.js"><\/script>\s*<script src="praesentation\.js"><\/script>/);
   assert.match(praes, /const d = S\.jahresZahlen\(jahr\);/);
-  assert.match(praes, /if \(ev\.key === 'Escape'\) \{ ev\.preventDefault\(\); beenden\(\); return; \}/);
+  assert.match(praes, /if \(ev\.key === 'Escape'\) \{ ev\.preventDefault\(\); beendenFragen\(\); return; \}/);
   assert.match(praes, /e\.style\[hoch \? 'height' : 'width'\] = /);
   assert.doesNotMatch(praes, /\d{3,}\s*€|[·•]/, 'keine festen Beträge, keine Trennpunkte');
   assert.match(lies('docs/ansichten.js'), /S\.jahresZahlen = function \(jahr\) \{/);
   const sw = lies('docs/sw.js');
-  assert.match(sw, /'ansichten\.js',\s*'breit\.js',\s*'praesentation\.js',/);
+  assert.match(sw, /'ansichten\.js',\s*'breit\.js',\s*'praesentation\.js',\s*'runde\.js',/);
   // Seit v56 zum Mitraten (Mark): Die Folie steht da, nur die Zahl dieses Jahres ist von Rauch verhüllt; der nächste Klick
   // löst auf, zurück geht es aufgelöst. Keine eigene Frage-Seite.
   assert.match(praes, /const raetsel = \(f\) => \{ if \(f\) f\.dataset\.raetsel = 'ja'; return f; \};/);
@@ -918,7 +918,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /if \(folien\[stelle\]\.classList\.contains\('verdeckt'\)\) gehe\(stelle, false\);\s*else if \(stelle < folien\.length - 1\) gehe\(stelle \+ 1, true\);/);
   assert.match(praes, /function zurueck\(\) \{\s*if \(stelle > 0\) gehe\(stelle - 1, false\);/);
   assert.match(praes, /const wuerfeln = \(\) => ziele\.forEach\(\(e\) => \{ e\.textContent = zahl\(1000 \+ Math\.floor\(Math\.random\(\) \* 9000\)\); \}\);/, 'unter dem Rauch steht nie die echte Zahl');
-  assert.strictEqual((praes.match(/raetsel\(folie\(/g) || []).length, 3, 'Flaschen, Umsatz, Gewinn (das Lager steht seit v58 gleich da)');
+  assert.strictEqual((praes.match(/^      quiz\(/gm) || []).length, 4, 'Flaschen, Umsatz, Kunden, Gewinn (das Lager steht seit v58 gleich da)');
   // Seit v58 (Mark): Zahl mittig und größer, darunter die Jahre als Säulen (ohne Kacheln, ohne „Was schätzt ihr?“);
   // verhüllt stehen nur die Jahre davor in eigenem Maßstab, die Säule des Jahres wächst bei der Auflösung
   assert.match(praes, /function jahresSaeulen\(liste, jahr, feld, text, titel\) \{/);
@@ -926,7 +926,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(css, /\.praes-mitte \.praes-zahl \{ font-size: clamp\(88px, 16vw, 320px\);/);
   assert.match(css, /\.praes-folie\.verdeckt \.praes-jahr-saeule:not\(\.aktuell\) \.praes-jahr-bahn i \{ height: var\(--vor\) !important; transition: none; \}/);
   assert.match(css, /\.praes-folie\.verdeckt \.praes-jahr-saeule\.aktuell \.praes-jahr-bahn i \{ height: 0 !important;/);
-  assert.doesNotMatch(praes + css, /praes-kachel|praes-tipp|Was schätzt ihr/);
+  assert.doesNotMatch(praes + css, /praes-kachel|praes-tipp\b|Was schätzt ihr/);
   assert.doesNotMatch(praes + css, /praes-frage/);
   assert.match(css, /\.praes-folie\.verdeckt \.praes-rauch \{ opacity: 1; visibility: visible; transform: none;/);
   assert.match(css, /\.praes-folie\.aktiv\.verdeckt \.geheim \{ opacity: 0; transition: none; \}/);
@@ -938,7 +938,84 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
   assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
-  assert.match(sw, /const VERSION = 'v58';/);
+  assert.match(sw, /const VERSION = 'v59';/);
+});
+
+test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur das Tipp-Feld; die Runde endet mit der Präsentation', () => {
+  const runde = lies('docs/runde.js');
+  const praes = lies('docs/praesentation.js');
+  const app = lies('docs/app.js');
+  const css = lies('docs/style.css');
+  // App: Antwort mit `gesperrt` (Übersicht und Anmeldung) schaltet in den Modus, Abmelden vergisst die Runde
+  assert.match(app, /if \(e\.art === 'ok' && e\.daten\.gesperrt === true && S\.runde\) \{[\s\S]*?S\.runde\.gesperrt\(e\.daten\);\s*return;/);
+  assert.match(app, /if \(e\.daten\.gesperrt === true && S\.runde\) \{[\s\S]*?S\.runde\.gesperrt\(e\.daten\);/);
+  assert.match(app, /if \(S\.runde\) S\.runde\.vergessen\(\);/);
+  // Modus der Gäste: gespeicherten und geladenen Stand löschen, App dahinter nicht bedienbar, danach frisch laden
+  assert.match(runde, /if \(S\.speicher\.lesen\(K\.daten\)\) S\.speicher\.loeschen\(K\.daten\);/);
+  assert.match(runde, /Z\.daten = null;\s*Z\.verlauf = null;/);
+  assert.match(runde, /S\.el\('app'\)\.inert = true;\s*S\.el\('leiste'\)\.inert = true;/);
+  assert.match(runde, /if \(Z\.code && typeof S\.laden === 'function'\) S\.laden\(\);/);
+  // Abruf: selten ohne Runde, alle paar Sekunden während einer; nie im Hintergrund, nie ohne Code
+  assert.match(runde, /const RUHE_MS = 30000;/);
+  assert.match(runde, /const RUNDE_MS = 2500;/);
+  assert.match(runde, /await senden\('rundeStand', leitet\(\) && praesLaeuft\(\) \? \{ puls: true \} : \{\}\);/, 'Lebenszeichen nur vom Gerät mit der Präsentation');
+  assert.match(runde, /if \(!Z\.code \|\| document\.hidden \|\| navigator\.onLine === false\) return planen\(abstand\(\)\);/);
+  // Eine ältere Antwort überschreibt keine neuere; Befehle der Leitung laufen der Reihe nach
+  assert.match(runde, /if \(nr < gilt\) return;/);
+  // Die Mitte wird nur bei Änderung neu gebaut (sonst verschwände die Eingabe beim nächsten Abruf)
+  assert.match(runde, /if \(neu !== bild\) \{/);
+  assert.match(runde, /inputmode: 'numeric'/);
+  // Seite schließen beendet die eigene Runde ohne Warten; der Code steht nur im Body
+  assert.match(runde, /keepalive: true/);
+  assert.match(runde, /window\.addEventListener\('pagehide', \(\) => \{ if \(praesLaeuft\(\)\) S\.runde\.beendenBeimSchliessen\(\); \}\);/);
+  assert.doesNotMatch(runde, /[·•]/, 'keine Trennpunkte');
+  // Präsentation: Start nur per Knopf, die Lösungen kommen aus den gebauten Folien, Ende mit der Präsentation
+  assert.match(praes, /const e = await S\.runde\.starten\('Jahresrückblick ' \+ gezeigt, fragen\);/);
+  assert.match(praes, /fragen\.push\(\{ id: id, titel: titel, einheit: einheit \|\| '', vorzeichen: !!vorzeichen, loesung: Math\.round\(loesung\) \}\);/);
+  assert.match(praes, /if \(S\.runde\) \{ S\.runde\.hoeren\(null\); if \(eigene && leitet\(\)\) S\.runde\.beenden\(\); \}/);
+  assert.match(praes, /if \(leitet\(\) && !eigene && !startet\) \{ S\.runde\.beenden\(\); return; \}/, 'eine alte eigene Runde wird beendet');
+  // verhüllt = offen für Tipps, aufgedeckt = aufgelöst; eine aufgelöste Frage wird nicht wieder verhüllt
+  assert.match(praes, /if \(f\.classList\.contains\('verdeckt'\)\) \{ if \(!q \|\| q\.zustand !== 'offen' \|\| !dran\) p = S\.runde\.frage\(id\); \}/);
+  assert.match(praes, /if \(mitRunde && f\.dataset\.frage && !zu && aufzuloesen\.indexOf\(f\.dataset\.frage\) < 0\) aufzuloesen\.push\(f\.dataset\.frage\);/);
+  assert.match(praes, /if \(aufzuloesen\.length\) p = S\.runde\.aufloesen\(aufzuloesen\[0\]\);/, 'aufgelöst wird auch, wenn schon weitergeblättert ist');
+  // Nach einem Fehler kein sofortiger neuer Versuch (ohne Netz liefe sonst eine Schleife), erst mit dem nächsten Abruf
+  assert.match(praes, /p\.then\(\(e\) => \{ befehle = Math\.max\(0, befehle - 1\); if \(e && e\.ok\) rundeAbgleichen\(\); \}, \(\) => \{ befehle = Math\.max\(0, befehle - 1\); \}\);/);
+  // Die Runde wertet nach den Zahlen, aus denen die Folien beim Start gebaut waren
+  assert.match(praes, /const d = an && gebaut \? gebaut : S\.jahresZahlen\(gezeigt\);/);
+  // Befehle gehen mit dem Code von jetzt hinaus (Abmelden beendet die eigene Runde noch)
+  assert.match(runde, /const code = Z\.code;\s*const sitzung = Z\.sitzung;\s*if \(!code\) return Promise\.resolve\(\{ ok: false, meldung: '', runde: null \}\);/);
+  assert.match(runde, /if \(sitzung !== Z\.sitzung && aktion !== 'rundeBeenden'\) return \{ ok: false, meldung: '', runde: null \};\s*const e = await senden\(aktion, daten, code, sitzung\);/);
+  assert.match(runde, /if \(aktion === 'rundeStarten' && e\.ok && e\.runde && sitzung !== Z\.sitzung\) await senden\('rundeBeenden', \{ runde: e\.runde\.id \}, code, sitzung\);/);
+  // Antwort zu einer früheren Anmeldung: nichts übernehmen, auch kein „Code ungültig“
+  assert.match(runde, /if \(meine !== Z\.sitzung\) return \{ ok: e\.art === 'ok', meldung: '', runde: e\.art === 'ok' \? e\.daten\.runde \|\| null : null \};\s*if \(e\.art === 'ok'\)/);
+  // Codex v59: Der Abgleich läuft nach jedem Folienwechsel und jedem Abruf, immer nur ein Befehl unterwegs
+  assert.match(praes, /if \(!wurzel \|\| !mitRunde \|\| !leitet\(\) \|\| befehle > 0\) return;/);
+  assert.match(praes, /rundeZeichnen\(\);\s*rundeAbgleichen\(\);\s*\}/);
+  // Start, der nach dem Schließen ankommt, wird wieder beendet; mit Runde bleiben Jahr und Zahlen der Folien stehen
+  assert.match(praes, /if \(nr !== startNr \|\| !wurzel\) \{ if \(e\.ok && e\.runde\) S\.runde\.beenden\(e\.runde\.id\); return; \}/);
+  assert.match(praes, /if \(startet \|\| mitRunde\) return false;/);
+  assert.match(praes, /if \(mitRunde \|\| startet\) return;\s*const d = S\.jahresZahlen\(gezeigt\);/);
+  // Befehle und Tipps nennen die Runde; im Modus der Gäste wird nichts übernommen oder gespeichert
+  assert.match(runde, /frage: \(id\) => befehl\('rundeFrage', \{ runde: stand \? stand\.id : '', frage: id \}\),/);
+  assert.match(runde, /await senden\('rundeTipp', \{ runde: stand \? stand\.id : '', frage: frage\.id, tipp: tipp \}\);/);
+  assert.match(app, /if \(S\.runde && S\.runde\.istGast\(\)\) return true;/);
+  assert.match(app, /if \(S\.runde && S\.runde\.istGast\(\)\) \{ Z\.verlaufLaedt = false; return; \}/);
+  // Ein Tipp, der nicht ankam, bleibt im Feld stehen
+  assert.match(runde, /entwurf = \{ frage: frage\.id, text: feld\.value, minus: minus \};/);
+  assert.match(praes, /const zu = da && !!verhuellt && f\.dataset\.raetsel === 'ja' && !schonAuf;/);
+  assert.match(praes, /\|\| aufzuloesen\.indexOf\(f\.dataset\.frage\) >= 0\);/, 'was schon zu sehen war, wird nicht wieder verhüllt');
+  // Ein versehentliches Esc kostet die Runde nicht
+  assert.match(praes, /if \(mitRunde\) \{ delete wurzel\.dataset\.vollbild; return; \}/);
+  assert.match(praes, /if \(!mitRunde \|\| endeBereit\) return beenden\(\);/);
+  // Mit laufender Runde keine Jahreswahl (die Lösungen stehen fest)
+  assert.match(praes, /const jahrWahl = d\.jahre\.length > 1 && !mitRunde \? h\(/);
+  // Gestaltung: Modus über der App, unter der Präsentation; wer getippt hat, steht nur verhüllt da
+  assert.match(css, /\.runde \{ position: fixed; inset: 0; z-index: 280;/);
+  assert.match(css, /\.praes-folie:not\(\.verdeckt\) \.praes-getippt \{ display: none; \}/);
+  // Neue Folien (v59): Ape-Einsätze, Kundenzahl, neue Kunden, alles aus dem Stand der App
+  assert.match(lies('docs/ansichten.js'), /const KANAL_APE = 'Ape';/);
+  assert.match(praes, /ape \? folie\('praes-ape', label\('Mit der Ape unterwegs ' \+ d\.jahr\),/);
+  assert.match(praes, /neue\.length \? folie\('praes-neu', label\('Neu dabei ' \+ d\.jahr\),/);
 });
 
 test('PWA: Mitteilungen bei neuen Aufgaben (v44) – einschalten nur per Tipp, Empfang im Service Worker, Gerät folgt dem Zugangscode', () => {

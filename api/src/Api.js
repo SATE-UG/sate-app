@@ -16,6 +16,7 @@
  * anhängen, Verkäufe Spalte L, danach Lager!B2:F… . Dazu über aufgabenAktion() (AufgabenLogik.js) im Tab Aufgaben:
  * neue Zeile A–L anhängen bzw. einzelne Zellen einer Aufgabe ändern. Mitteilungen aufs Handy (PushLogik.js) stehen nur
  * in den Skripteigenschaften (`push:…`), nie im Sheet; gesendet wird ohne Inhalt an die Push-Dienste der Browser.
+ * Die Tipprunde zur Präsentation (RundeLogik.js) steht nur in der Skripteigenschaft `runde`, nie im Sheet.
  * Codes nie loggen (außer einmal beim Anlegen), nie in URLs. Private Schlüssel und Adressen der Geräte nie loggen.
  */
 
@@ -436,6 +437,13 @@ function umgebung_() {
       alle = null;
       pushEigenschaftAendern_(eigenschaft, null);
     },
+    // Tipprunde zur Präsentation (RundeLogik.js): nur die Skripteigenschaft `runde` schreiben (Text) oder löschen (null)
+    rundeSchreiben: (text) => {
+      alle = null;
+      const props = PropertiesService.getScriptProperties();
+      if (text === null) props.deleteProperty(RUNDE_EIGENSCHAFT);
+      else props.setProperty(RUNDE_EIGENSCHAFT, String(text));
+    },
     // Nur nach der Sperre: Mitteilung an alle Geräte einer Person, Rückgabe = Zahl der Geräte, die angenommen haben.
     // Die Geräte werden dafür neu gelesen: Seit dem Beginn der Anfrage kann sich eines ab- oder umgemeldet haben.
     pushSenden: (name) => {
@@ -561,5 +569,17 @@ function codeAnlegenJonas() { codeAnlegen('Jonas'); }
 function codeAnlegenDave() { codeAnlegen('Dave'); }
 function codeAnlegenJan() { codeAnlegen('Jan'); }
 function codeAnlegenPaul() { codeAnlegen('Paul'); }
+// Notfall: eine hängende Tipprunde von Hand beenden (sonst endet sie drei Minuten nach dem letzten Lebenszeichen).
+function rundeBeendenJetzt() {
+  // Unter der Sperre: Ein Tipp, der gerade läuft, schriebe die gelöschte Runde sonst zurück
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    PropertiesService.getScriptProperties().deleteProperty(RUNDE_EIGENSCHAFT);
+  } finally {
+    lock.releaseLock();
+  }
+  Logger.log('Die Tipprunde ist beendet, alle sehen wieder ihre Zahlen.');
+}
 // Mitteilung an die eigenen Geräte schicken: Der Status je Gerät steht danach im Ausführungsprotokoll.
 function pushTestenMark() { pushTesten('Mark'); }

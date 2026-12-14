@@ -1829,6 +1829,7 @@
    * und Umsatz), gewinne (je Jahr Gewinn), kategorien (die größten sonstigen Kosten), bestand (Flaschen heute, nur im
    * laufenden Jahr) }. Ohne geladene Verkäufe null.
    */
+  const KANAL_APE = 'Ape';
   S.jahresZahlen = function (jahr) {
     const u = Z.daten;
     const a = auswertung();
@@ -1849,19 +1850,23 @@
     // Zum Vergleich: jedes Jahr mit Verkäufen (Flaschen, Umsatz) und jedes Jahr mit Gewinn, ältestes zuerst
     const reihe = kan.jahre.slice().sort((p, q) => p - q).map((j) => {
       const x = j === jahr && da ? kan : H.auswerten(a.zeilen, kosten, a.heute, { kennzahl: 'flaschen', jahr: j, nach: 'kanal' });
-      return x && x.jahr === j ? { jahr: j, flaschen: x.summe.flaschen, umsatz: x.summe.umsatz } : null;
+      return x && x.jahr === j ? { jahr: j, flaschen: x.summe.flaschen, umsatz: x.summe.umsatz, kunden: x.summe.kunden } : null;
     }).filter(Boolean);
     const gewinne = (gw && Array.isArray(gw.jahre) && !gw.hinweis ? gw.jahre : []).slice().sort((p, q) => p - q).map((j) => {
       const x = j === jahr ? gw : gewinnFuer(j);
       return x && !x.hinweis && x.jahr === j && !(x.ohneEinnahmen && !x.guv) && zahlDa(x.summe.gewinn) ? { jahr: j, gewinn: x.summe.gewinn, fertig: gewinnFertig(x) } : null;
     }).filter(Boolean);
     const diesesJahr = Number(a.heute.slice(0, 4));
+    // Unterwegs mit der Ape (seit v59, Präsentation): im Kanal „Ape“ steht als Kunde der Einsatz (Fest, Markt, Party)
+    const apeR = da ? H.auswerten(a.zeilen, kosten, a.heute, { kennzahl: 'flaschen', jahr: jahr, kanal: KANAL_APE, nach: 'kunde' }) : null;
+    const ape = apeR && apeR.kanal === KANAL_APE && apeR.jahr === jahr && apeR.summe.flaschen > 0
+      ? { flaschen: apeR.summe.flaschen, einsaetze: apeR.gruppen.filter((x) => x.flaschen > 0).map((x) => ({ name: x.name, flaschen: x.flaschen })) } : null;
     return { jahr: jahr, jahre: Array.from(new Set(kan.jahre.concat(gw && Array.isArray(gw.jahre) ? gw.jahre : []))).sort((p, q) => q - p),
       laeuft: jahr === diesesJahr, heute: a.heute, summe: da ? kan.summe : null, vergleich: da ? kan.vergleich : null,
       kanaele: da ? kan.gruppen : [], kunden: da ? ((rechne('kunde') || {}).gruppen || []) : [], monate: jv ? jv.monate : [],
       gewinn: gwDa ? { gewinn: gw.summe.gewinn, einnahmen: einnahmen, kosten: zahlDa(einnahmen) ? einnahmen - gw.summe.gewinn : null,
         vorjahr: gewinnVorjahr(jahr), fertig: gewinnFertig(gw), unvollstaendig: !!(gw.fehler || gw.fehlerEinnahmen) } : null,
-      reihe: reihe, gewinne: gewinne,
+      reihe: reihe, gewinne: gewinne, ape: ape,
       kategorien: gwDa && !gw.nurGuv ? gw.kategorien.filter((x) => x.netto > 0).slice(0, 6).map((x) => ({ name: x.kategorie, netto: x.netto })) : [],
       bestand: jahr === diesesJahr && zahlDa(k.gesamtbestand) ? k.gesamtbestand : null };
   };

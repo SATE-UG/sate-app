@@ -360,3 +360,30 @@ const PUSH_LOG_TEIL_ZEICHEN = 12;
 
 /** Fehlertext, solange das Schlüsselpaar fehlt (die App zeigt ihn so an). */
 const FEHLER_PUSH_EINRICHTUNG = 'Mitteilungen sind noch nicht eingerichtet, bitte Mark Bescheid geben';
+
+// Tipprunde zur Präsentation (seit v59, RundeLogik.js) ------------------------------------------------------
+
+/** Skripteigenschaft mit der laufenden Runde als JSON-Text (nie im Sheet). */
+const RUNDE_EIGENSCHAFT = 'runde';
+/** Ohne Lebenszeichen der Leitung gilt die Runde nach dieser Zeit als beendet (die Sperre der anderen fällt weg). */
+const RUNDE_PULS_MS = 180000;
+/** Das Lebenszeichen wird höchstens so oft geschrieben (die Leitung fragt alle paar Sekunden ab). */
+const RUNDE_PULS_SCHREIBEN_MS = 30000;
+/** Zustände einer Frage: noch nicht dran, offen für Tipps, aufgelöst. */
+const RUNDE_ZUSTAENDE = ['wartet', 'offen', 'aufgeloest'];
+/** Grenzen für eine Runde. */
+const RUNDE_MAX_FRAGEN = 8;
+const RUNDE_MAX_LEUTE = 30;
+const RUNDE_MAX_TITEL = 60;
+const RUNDE_MAX_EINHEIT = 12;
+const RUNDE_MAX_ZAHL = 1000000000;
+/** Eine Skripteigenschaft fasst rund 9 kB: Darüber wird nicht geschrieben (gezählt in UTF-8-Bytes). */
+const RUNDE_MAX_BYTES = 8000;
+const RUNDE_ID_MUSTER = /^[a-z]{1,20}$/;
+/** Aktionen der Runde (rundeAktion). */
+const RUNDE_AKTIONEN = ['rundeStand', 'rundeStarten', 'rundeFrage', 'rundeAufloesen', 'rundeBeenden', 'rundeTipp'];
+/** Was auch während einer Runde alle dürfen: die Runde selbst und die Mitteilungen aufs Handy (keine Zahlen). */
+const RUNDE_FREIE_AKTIONEN = RUNDE_AKTIONEN.concat(['pushAnmelden', 'pushAbmelden']);
+const FEHLER_RUNDE_LAEUFT = 'Gerade läuft die Präsentation. Danach geht es hier weiter.';
+const FEHLER_RUNDE_KEINE = 'Es läuft keine Runde mehr.';
+const FEHLER_RUNDE_LEITUNG = 'Das darf nur, wer die Runde gestartet hat.';
