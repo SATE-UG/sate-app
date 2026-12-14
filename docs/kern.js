@@ -158,7 +158,10 @@
       const antwort = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({}, extra || {}, { code: code || S.zustand.code, aktion: aktion })),
+        // Tipprunde (seit v61): Das Gerät, das eine Runde leitet, schickt bei jeder Anfrage seinen Schlüssel mit (runde.js);
+        // nur damit bekommt es während der Runde Zahlen und darf sie steuern
+        body: JSON.stringify(Object.assign({}, extra || {}, typeof S.rundeSchluessel === 'function' && S.rundeSchluessel() ? { rundeSchluessel: S.rundeSchluessel() } : {},
+          { code: code || S.zustand.code, aktion: aktion })),
         redirect: 'follow',
         cache: 'no-store',
         credentials: 'omit',

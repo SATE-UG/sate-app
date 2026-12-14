@@ -33,6 +33,9 @@
   let aendern = false;   // „Ändern“ getippt: das Feld steht wieder da
   let fehlerText = '';   // Meldung im Modus (Tipp nicht angekommen)
   let sendet = false;
+  // Schlüssel dieses Geräts für die Runde, die es leitet (seit v61): zufällig beim Start erzeugt, nur im Speicher der Seite.
+  // Die Schnittstelle erkennt daran das Gerät mit der Präsentation; das Handy derselben Person ist ohne ihn ein Gast.
+  let schluessel = '';
   let entwurf = null;    // der Tipp, der gerade gesendet wird bzw. nicht ankam: { frage, text, minus } (bleibt im Feld stehen)
 
   const zahl = (z) => H.zahlFormat(z, 0);
@@ -108,7 +111,10 @@
       wurzel = h('section', { class: 'runde', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Präsentation läuft', tabindex: '-1' },
         h('header', { class: 'runde-kopf' }, h('img', { class: 'runde-logo', src: 'bilder/logo.png', alt: 'SATE' }), h('p', { class: 'runde-titel' })),
         h('div', { class: 'runde-mitte' }),
-        h('footer', { class: 'runde-fuss' }, h('p', { class: 'runde-platz', role: 'status' }), h('p', { class: 'runde-hinweis', text: 'Solange die Präsentation läuft, zeigt die App keine Zahlen.' })));
+        h('footer', { class: 'runde-fuss' }, h('p', { class: 'runde-platz', role: 'status' }), h('p', { class: 'runde-hinweis', text: 'Solange die Präsentation läuft, zeigt die App keine Zahlen.' }),
+          // Ausweg für die Person, die leitet (z. B. Laptop neu geladen: Er ist dann selbst nur Gast): die eigene Runde von hier beenden
+          h('button', { type: 'button', class: 'runde-ende', hidden: true, text: 'Meine Runde beenden' })));
+      wurzel.querySelector('.runde-ende').addEventListener('click', endeTippen);
       document.body.append(wurzel);
       document.body.classList.add('runde-laeuft');
       S.el('app').inert = true;
@@ -120,6 +126,24 @@
       wurzel.focus({ preventScroll: true });
     }
     zeichnen();
+  }
+
+  /** „Meine Runde beenden“: erst beim zweiten Tippen (ein Versehen am eigenen Handy soll das Spiel nicht kosten). */
+  let endeBereit = false;
+  let endeUhr = 0;
+  function endeTippen(ev) {
+    const knopf = ev.currentTarget;
+    if (!endeBereit) {
+      endeBereit = true;
+      knopf.textContent = 'Wirklich beenden? Noch einmal tippen';
+      clearTimeout(endeUhr);
+      endeUhr = setTimeout(() => { endeBereit = false; if (wurzel) knopf.textContent = 'Meine Runde beenden'; }, 4000);
+      return;
+    }
+    endeBereit = false;
+    clearTimeout(endeUhr);
+    knopf.disabled = true;
+    S.runde.beenden().then(() => { if (wurzel) { knopf.disabled = false; knopf.textContent = 'Meine Runde beenden'; } });
   }
 
   function verlassen() {
@@ -250,10 +274,10 @@
   /** Was in der Mitte steht, je nach Stand der Frage. */
   function mitte(r) {
     const f = r.frage;
+    if (r.finale) return finale(r);
     if (!f || f.zustand === 'wartet') {
-      const fertig = r.aufgeloest > 0 && r.aufgeloest === r.fragenZahl;
-      return [h('p', { class: 'runde-label', text: fertig ? 'Bestenliste' : 'Du bist dabei' }),
-        fertig ? bestenliste(r) : h('p', { class: 'runde-text', text: 'Gleich kommt die nächste Frage. Schau nach vorn.' })];
+      return [h('p', { class: 'runde-label', text: 'Du bist dabei' }),
+        h('p', { class: 'runde-text', text: 'Gleich kommt die nächste Frage. Schau nach vorn.' })];
     }
     if (f.zustand === 'offen') {
       const getippt = typeof f.tipp === 'number';
@@ -269,28 +293,53 @@
     }
     // aufgelöst
     if (f.optionen) {
-      const alles = r.aufgeloest === r.fragenZahl;
       // Bei einem Gleichstand stehen alle richtigen Optionen da
-      const richtig = [f.loesung].concat(Array.isArray(f.auch) ? f.auch : []).map((i) => f.optionen[i]).filter(Boolean);
+      const richtig = (Array.isArray(f.richtig) && f.richtig.length ? f.richtig : [f.loesung]).map((i) => f.optionen[i]).filter(Boolean);
       return [h('p', { class: 'runde-label', text: f.titel }), wort(richtig.join(' und ')),
         typeof f.tipp === 'number'
-          ? h('p', { class: 'runde-text' }, 'Dein Tipp: ', h('strong', { text: f.optionen[f.tipp] || '' }), f.punkte === 100 ? ', Volltreffer' : ', daneben')
+          ? h('p', { class: 'runde-text' }, 'Dein Tipp: ', h('strong', { text: f.optionen[f.tipp] || '' }), f.punkte === 100 ? ', Volltreffer' : f.punkte > 0 ? ', knapp daneben' : ', daneben')
           : h('p', { class: 'runde-text', text: 'Kein Tipp abgegeben.' }),
-        h('p', { class: 'runde-punkte', text: '+' + zahl(f.punkte) + (f.punkte === 1 ? ' Punkt' : ' Punkte') }),
-        alles ? bestenliste(r) : null];
+        h('p', { class: 'runde-punkte', text: '+' + zahl(f.punkte) + (f.punkte === 1 ? ' Punkt' : ' Punkte') })];
     }
     // Wie weit daneben: in Prozent, bei kleinen Lösungen (unter 10) als Zahl („2 daneben“), so wie auch gewertet wird
     const klein = Math.abs(f.loesung) < 10;
     const weg = typeof f.tipp === 'number' ? Math.abs(f.tipp - f.loesung) : null;
     const daneben = weg === null ? null : klein ? weg : weg / Math.abs(f.loesung) * 100;
-    const fertig = r.aufgeloest === r.fragenZahl;
     return [h('p', { class: 'runde-label', text: f.titel }), gross(f.loesung, f.einheit, true),
       typeof f.tipp === 'number'
         ? h('p', { class: 'runde-text' }, 'Dein Tipp: ', h('strong', { text: zahl(f.tipp) + (f.einheit ? ' ' + f.einheit : '') }),
           klein ? (weg === 0 ? ', Volltreffer' : ', ' + zahl(weg) + ' daneben') : daneben < 0.5 ? ', Volltreffer' : ', ' + H.zahlFormat(daneben, daneben < 10 ? 1 : 0) + ' % daneben')
         : h('p', { class: 'runde-text', text: 'Kein Tipp abgegeben.' }),
-      h('p', { class: 'runde-punkte', text: '+' + zahl(f.punkte) + (f.punkte === 1 ? ' Punkt' : ' Punkte') }),
-      fertig ? bestenliste(r) : null];
+      h('p', { class: 'runde-punkte', text: '+' + zahl(f.punkte) + (f.punkte === 1 ? ' Punkt' : ' Punkte') })];
+  }
+
+  /**
+   * Finale (seit v61, Mark: „den Gewinner mehr hervorheben … Pokal oder Tröten-Smiley“): sobald die Leitung die Bestenliste
+   * zeigt. Wer gewonnen hat, sieht den Pokal und Konfetti, alle anderen den Namen und ihren Platz; darunter die Liste.
+   */
+  function finale(r) {
+    const sieger = r.rangliste.filter((x) => x.platz === 1 && x.punkte > 0).map((x) => x.name);
+    const ich = sieger.indexOf(Z.name) >= 0;
+    if (!sieger.length) return [h('p', { class: 'runde-label', text: 'Bestenliste' }), h('p', { class: 'runde-text', text: 'Diesmal hat niemand gepunktet.' }), bestenliste(r)];
+    const namen = sieger.length > 1 ? sieger.slice(0, -1).join(', ') + ' und ' + sieger[sieger.length - 1] : sieger[0];
+    return [h('p', { class: 'runde-pokal', 'aria-hidden': 'true', text: ich ? '🏆' : '🎉' }),
+      h('p', { class: 'runde-label', text: ich ? (sieger.length > 1 ? 'Geteilter Sieg!' : 'Du hast gewonnen!') : (sieger.length > 1 ? 'Gewonnen haben' : 'Gewonnen hat') }),
+      ich ? null : h('p', { class: 'runde-zahl runde-wort', text: namen }),
+      r.platz ? h('p', { class: 'runde-text' }, ich ? 'Mit ' : 'Du: Platz ' + r.platz + ' mit ', h('strong', { text: zahl(r.punkte) + (r.punkte === 1 ? ' Punkt' : ' Punkten') })) : null,
+      bestenliste(r),
+      ich ? konfetti() : null];
+  }
+
+  /** Konfetti über dem ganzen Modus: ein paar Zeichen, die von oben herunterfallen (Lage und Tempo per CSSOM). */
+  function konfetti() {
+    const ZEICHEN = ['🎉', '🥂', '✨', '🏆', '🎉', '✨'];
+    return h('div', { class: 'runde-konfetti', 'aria-hidden': 'true' }, Array.from({ length: 22 }, (x, i) => {
+      const e = h('span', { text: ZEICHEN[i % ZEICHEN.length] });
+      e.style.setProperty('--x', ((i * 37 + 11) % 100) + '%');
+      e.style.setProperty('--zeit', (2.6 + ((i * 7) % 10) / 5) + 's');
+      e.style.setProperty('--ab', (((i * 13) % 20) / 8) + 's');
+      return e;
+    }));
   }
 
   function bestenliste(r) {
@@ -309,7 +358,7 @@
     const f = r.frage;
     wurzel.querySelector('.runde-titel').textContent = r.titel;
     const neu = JSON.stringify([f ? [f.id, f.zustand, f.tipp, f.punkte] : null, r.aufgeloest, sendet, aendern, fehlerText,
-      r.aufgeloest === r.fragenZahl ? r.rangliste : null]);
+      r.finale ? r.rangliste : null]);
     if (neu !== bild) {
       bild = neu;
       const fokusImFeld = !!document.activeElement && wurzel.contains(document.activeElement) && document.activeElement.classList.contains('runde-feld');
@@ -318,9 +367,12 @@
       if (feld && (fokusImFeld || aendern)) feld.focus({ preventScroll: true });
       hochzaehlen();
     }
+    // Nur wer die Runde gestartet hat, sieht den Ausweg
+    wurzel.querySelector('.runde-ende').hidden = r.leiter !== Z.name;
     const platz = wurzel.querySelector('.runde-platz');
     const offen = f && f.zustand === 'offen';
-    platz.textContent = offen ? (f.getippt === 0 ? 'Noch kein Tipp da' : f.getippt === 1 ? '1 Tipp ist da' : zahl(f.getippt) + ' Tipps sind da')
+    // Im Finale steht der Platz schon groß in der Mitte
+    platz.textContent = r.finale ? '' : offen ? (f.getippt === 0 ? 'Noch kein Tipp da' : f.getippt === 1 ? '1 Tipp ist da' : zahl(f.getippt) + ' Tipps sind da')
       : r.platz ? 'Platz ' + r.platz + ' von ' + r.von + ' mit ' + zahl(r.punkte) + (r.punkte === 1 ? ' Punkt' : ' Punkten') : '';
   }
 
@@ -339,24 +391,27 @@
       planen(0);
     },
     /** Befehle der Leitung, der Reihe nach. Rückgabe: Promise { ok, meldung }. */
-    starten: (titel, fragen) => befehl('rundeStarten', { titel: titel, fragen: fragen }),
+    starten: (titel, fragen) => { schluessel = S.neueAnfrageId(); return befehl('rundeStarten', { titel: titel, fragen: fragen }); },
     // Jeder Befehl nennt die Runde, die beim Aufruf läuft: Kommt er verspätet an, ändert er keine neue Runde
     frage: (id) => befehl('rundeFrage', { runde: stand ? stand.id : '', frage: id }),
     aufloesen: (id) => befehl('rundeAufloesen', { runde: stand ? stand.id : '', frage: id }),
     /** Mit `id` endet genau diese Runde (z. B. die aus der Antwort eines Starts), sonst die, die gerade läuft. */
+    /** Die Bestenliste ist dran: Ab jetzt sehen auch die Gäste sie und wer gewonnen hat. */
+    finale: () => befehl('rundeFinale', { runde: stand ? stand.id : '' }),
     beenden: (id) => befehl('rundeBeenden', typeof id === 'string' && id ? { runde: id } : stand ? { runde: stand.id } : {}),
     /** Beim Schließen der Seite: die eigene Runde beenden, ohne auf die Antwort zu warten (sonst hinge die Sperre drei Minuten). */
     beendenBeimSchliessen: function () {
       if (!leitet() || !Z.code || !H.apiUrlGueltig(API_URL)) return;
       try {
         window.fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true, credentials: 'omit',
-          referrerPolicy: 'no-referrer', body: JSON.stringify({ code: Z.code, aktion: 'rundeBeenden', runde: stand.id }) }).catch(() => {});
+          referrerPolicy: 'no-referrer', body: JSON.stringify({ code: Z.code, aktion: 'rundeBeenden', runde: stand.id, rundeSchluessel: schluessel }) }).catch(() => {});
       } catch (e) { /* dann endet die Runde von selbst */ }
     },
     /** Sofort nachfragen (z. B. gleich nach dem Start der Präsentation). */
     jetzt: () => { abrufen(); },
     /** Beim Abmelden: alles vergessen. */
     vergessen: function () {
+      schluessel = '';
       clearTimeout(uhr);
       gilt = ++folge;
       stand = null;
@@ -365,6 +420,9 @@
       planen(RUHE_MS);
     },
   };
+
+  /** Für kern.js: der Schlüssel, der bei jeder Anfrage dieses Geräts mitgeht ('' = dieses Gerät leitet nichts). */
+  S.rundeSchluessel = () => schluessel;
 
   function befehl(aktion, daten) {
     // Code und Anmeldung von jetzt: Beim Abmelden ist der Code weg, bevor der Befehl an der Reihe ist

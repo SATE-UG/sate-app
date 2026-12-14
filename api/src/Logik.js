@@ -141,7 +141,7 @@ function bearbeiten(text, umgebung) {
   const name = nameZumHash(umgebung.eintraege(), codeHash(salz, norm, umgebung.sha256Hex));
   if (name === null) return { ok: false, fehler: FEHLER_CODE };
   // Tipprunde zur Präsentation (RundeLogik.js): Solange sie läuft, bekommen alle außer der Leitung keine Zahlen
-  const sperre = rundeSperre(a.aktion, name, umgebung);
+  const sperre = rundeSperre(a.aktion, name, umgebung, a.daten);
   if (sperre) return sperre;
   if (RUNDE_AKTIONEN.indexOf(a.aktion) >= 0) {
     const r = rundeAktion(a.aktion, a.daten, name, umgebung);

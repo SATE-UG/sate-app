@@ -938,7 +938,7 @@ test('PWA: breite Bildschirme und Präsentation (v54) – Seitenleiste, zwei Spa
   assert.match(praes, /S\.praesentationAuffrischen = function \(\) \{\s*if \(!wurzel \|\| gezeigt === null\) return;/);
   assert.match(lies('docs/app.js'), /if \(typeof S\.praesentationAuffrischen === 'function'\) S\.praesentationAuffrischen\(\);/);
   assert.match(praes, /if \(u && u\.heute !== H\.heuteBerlin\(\) && typeof S\.laden === 'function'/);
-  assert.match(sw, /const VERSION = 'v60';/);
+  assert.match(sw, /const VERSION = 'v61';/);
 });
 
 test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur das Tipp-Feld; die Runde endet mit der Präsentation', () => {
@@ -973,7 +973,25 @@ test('PWA: Tipprunde zur Präsentation (v59) – Gäste sehen keine Zahlen, nur 
   assert.match(praes, /const e = await S\.runde\.starten\('Jahresrückblick ' \+ gezeigt, fragen\);/);
   assert.match(praes, /const frage = \{ id: id, titel: titel, einheit: einheit \|\| '', vorzeichen: !!vorzeichen, loesung: Math\.round\(loesung\) \};/);
   // Seit v60 (Mark): bester Monat zum Antippen (vor seinen Flaschen), Preis pro Flasche in Cent, neue Kunden
-  assert.match(praes, /quiz\(bm \? rateMonatFolie\(d, bm, getippt\('monat'\)\) : null, 'monat', 'Welcher Monat war der beste\?', '', bm \? bm\.index : 0, false, bm \? bm\.namen : null, bm \? bm\.auch : null\),\s*quiz\(bm \? folie\('praes-monatflaschen praes-mitte'/);
+  assert.match(praes, /quiz\(bm \? rateMonatFolie\(d, bm, getippt\('monat'\)\) : null, 'monat', 'Welcher Monat war der beste\?', '', bm \? bm\.index : 0, false, bm \? bm\.namen : null, bm \? bm\.punkte : null\),\s*quiz\(bm \? folie\('praes-monatflaschen praes-mitte'/);
+  // Seit v61 (Mark: ganz oder gar nicht war „zu extrem“): Punkte je Monat nach seinen Flaschen, nur der beste hat 100
+  assert.match(praes, /const punkte = werte\.map\(\(w\) => \(w === top \? 100 : Math\.max\(0, Math\.min\(99, Math\.round\(\(w \/ top\) \* 100\)\)\)\)\);/);
+  // Seit v61 (Mark: „den Gewinner mehr hervorheben … Pokal oder Tröten-Smiley“): Sieger-Folie mit Pokal und Konfetti;
+  // die Handys sehen Bestenliste und Sieger erst, wenn die Folie sie zeigt (Finale)
+  assert.match(praes, /mitRunde \? folie\('praes-sieger', h\('p', \{ class: 'praes-pokal', 'aria-hidden': 'true', text: '🏆' \}\),/);
+  assert.match(praes, /\(f\.classList\.contains\('praes-bestenliste'\) \|\| f\.classList\.contains\('praes-sieger'\)\) && !rundeStand\(\)\.finale\) \{\s*p = S\.runde\.finale\(\);/);
+  assert.match(praes, /if \(ruhig\(\)\) \{ e\.replaceChildren\(\); return; \}/, 'kein Konfetti bei „Bewegung reduzieren“');
+  assert.match(runde, /if \(r\.finale\) return finale\(r\);/);
+  // Ausweg (Codex v61): Wer die Runde gestartet hat, kann sie auch als Gast beenden (Laptop neu geladen), erst beim zweiten Tippen
+  assert.match(runde, /wurzel\.querySelector\('\.runde-ende'\)\.hidden = r\.leiter !== Z\.name;/);
+  assert.match(runde, /knopf\.textContent = 'Wirklich beenden\? Noch einmal tippen';/);
+  // Seit v61 leitet das Gerät, nicht der Name: Der Schlüssel entsteht beim Start und geht bei jeder Anfrage mit; so rät
+  // am eigenen Handy mit, wer präsentiert
+  assert.match(runde, /starten: \(titel, fragen\) => \{ schluessel = S\.neueAnfrageId\(\); return befehl\('rundeStarten', \{ titel: titel, fragen: fragen \}\); \},/);
+  assert.match(lies('docs/kern.js'), /typeof S\.rundeSchluessel === 'function' && S\.rundeSchluessel\(\) \? \{ rundeSchluessel: S\.rundeSchluessel\(\) \} : \{\},/);
+  assert.doesNotMatch(runde, /localStorage|S\.speicher\.schreiben/, 'der Schlüssel bleibt im Speicher der Seite');
+  assert.match(runde, /finale: \(\) => befehl\('rundeFinale', \{ runde: stand \? stand\.id : '' \}\),/);
+  assert.match(css, /\.praes-bestenliste \.praes-reihe\.sieger \.praes-name::after \{ content: ' 🏆'; \}/);
   // Gleichstand zweier Monate: beide zählen als richtig (Codex v60)
   assert.match(praes, /const auch = werte\.map\(\(w, i\) => \(w === top && i !== index \? i : -1\)\)\.filter\(\(i\) => i >= 0\);/);
   assert.match(praes, /const preis = su && istZahl\(su\.proFlasche\) && su\.proFlasche > 0 \? Math\.round\(su\.proFlasche \* 100\) : null;/);

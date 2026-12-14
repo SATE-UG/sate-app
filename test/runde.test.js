@@ -10,8 +10,13 @@ const { lade, ladeAlles, roh } = require('./lade');
 const { neueWelt } = require('./google');
 const D = require('./daten');
 
+const crypto = require('node:crypto');
+
 const k = lade();
 const K = k.__k;
+const sha256Hex = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+/** Schlüssel des Geräts, das für `name` leitet (in der App zufällig; hier je Name fest, damit die Tests lesbar bleiben). */
+const schluessel = (name) => sha256Hex('test-geraet ' + name).slice(0, 32);
 
 /** Umgebung im Speicher: Skripteigenschaften als Objekt, Zeit in `zeit.ms` einstellbar, Schreibzugriffe gezählt. */
 function welt() {
@@ -23,13 +28,22 @@ function welt() {
     eigenschaften: () => Object.assign({}, props),
     eigenschaftenFrisch: () => Object.assign({}, props),
     mitSperre: (fn) => { zaehler.sperren++; return zaehler.belegt ? { gesperrt: true } : { wert: fn() }; },
+    sha256Hex: sha256Hex,
     rundeSchreiben: (text) => { zaehler.schreiben++; if (text === null) delete props[K.RUNDE_EIGENSCHAFT]; else props[K.RUNDE_EIGENSCHAFT] = text; },
     zufall: () => 'runde-' + (++zaehler.id),
   };
-  /** Aktion ausführen; ohne eigene Angabe geht die ID der laufenden Runde mit (wie in der App). */
+  /**
+   * Aktion ausführen wie die App: Ohne eigene Angabe geht die ID der laufenden Runde mit. Wer startet oder die Runde
+   * leitet, schickt den Schlüssel seines Geräts mit; mit `handy: true` kommt die Anfrage vom Handy derselben Person
+   * (ohne Schlüssel).
+   */
   const tun = (name, aktion, daten) => {
     const r = k.rundeLesen(props, zeit.ms);
-    const mit = aktion === 'rundeStand' || aktion === 'rundeStarten' || !r || (daten && 'runde' in daten) ? (daten || {}) : Object.assign({ runde: r.id }, daten || {});
+    const d = Object.assign({}, daten || {});
+    const handy = d.handy === true;
+    delete d.handy;
+    if (!handy && !('rundeSchluessel' in d) && (aktion === 'rundeStarten' || (r && r.leiter === name))) d.rundeSchluessel = schluessel(name);
+    const mit = aktion === 'rundeStand' || aktion === 'rundeStarten' || !r || 'runde' in d ? d : Object.assign({ runde: r.id }, d);
     return roh(k.rundeAktion(aktion, mit, name, u));
   };
   return { u, props, zeit, zaehler, tun };
@@ -93,30 +107,31 @@ test('Frage mit Auswahl (v60): prüfen, tippen, 100 Punkte für die richtige Opt
   assert.strictEqual(w.tun('Jonas', 'rundeTipp', { frage: 'monat', tipp: 2 }).runde.frage.tipp, 2);
   assert.strictEqual(w.tun('Dave', 'rundeTipp', { frage: 'monat', tipp: 3 }).ok, true);
   const auf = w.tun('Mark', 'rundeAufloesen', { frage: 'monat' }).runde;
-  assert.deepStrictEqual(auf.fragen[0].ergebnis, [{ name: 'Jonas', tipp: 2, punkte: 100, abstand: 0 }, { name: 'Dave', tipp: 3, punkte: 0, abstand: 1 }]);
+  assert.deepStrictEqual(auf.fragen[0].ergebnis, [{ name: 'Jonas', tipp: 2, punkte: 100, abstand: 0 }, { name: 'Dave', tipp: 3, punkte: 0, abstand: 100 }]);
   assert.deepStrictEqual(auf.rangliste.map((x) => [x.name, x.punkte]), [['Jonas', 100], ['Dave', 0]]);
   const dave = w.tun('Dave', 'rundeStand').runde;
   assert.strictEqual(dave.frage.loesung, 2);
   assert.strictEqual(dave.frage.punkte, 0);
   assert.strictEqual(dave.frage.rang, 2);
-  // Gleichstand: Mit `auch` zählen mehrere Optionen als richtig
-  const gleich = roh(k.rundeFragenPruefen([Object.assign({}, wahl, { auch: [0] })]))[0];
-  assert.deepStrictEqual(gleich.auch, [0]);
-  assert.strictEqual(k.rundePunkteFrage(gleich, 0), 100);
-  assert.strictEqual(k.rundePunkteFrage(gleich, 2), 100);
-  assert.strictEqual(k.rundePunkteFrage(gleich, 1), 0);
-  assert.strictEqual(roh(k.rundeErgebnis(Object.assign({}, gleich, { tipps: [['Jonas', 0], ['Dave', 1]] })))[0].abstand, 0);
-  for (const auch of [[2], [4], [-1], [0.5], 'x', [0, 1, 3, 2]]) assert.strictEqual(k.rundeFragenPruefen([Object.assign({}, wahl, { auch: auch })]), null, JSON.stringify(auch));
-  assert.ok(!('auch' in roh(k.rundeFragenPruefen([Object.assign({}, wahl, { auch: [] })]))[0]));
-  // Gäste erfahren die weiteren richtigen Optionen erst mit der Auflösung
+  // Punkte je Option (v61): auch daneben gibt es etwas, zwei gleich gute Optionen haben beide 100
+  const gestuft = roh(k.rundeFragenPruefen([Object.assign({}, wahl, { punkte: [100, 40, 100, 85] })]))[0];
+  assert.deepStrictEqual(gestuft.punkte, [100, 40, 100, 85]);
+  assert.deepStrictEqual([0, 1, 2, 3].map((t) => k.rundePunkteFrage(gestuft, t)), [100, 40, 100, 85]);
+  assert.deepStrictEqual(roh(k.rundeErgebnis(Object.assign({}, gestuft, { tipps: [['Jonas', 1], ['Dave', 3], ['Paul', 0]] }))).map((x) => [x.name, x.punkte, x.abstand]),
+    [['Paul', 100, 0], ['Dave', 85, 15], ['Jonas', 40, 60]]);
+  for (const punkte of [[100, 40, 90, 85], [100, 40, 100], [100, 40, 100, 101], [100, -1, 100, 85], [100, 40.5, 100, 85], 'x']) {
+    assert.strictEqual(k.rundeFragenPruefen([Object.assign({}, wahl, { punkte: punkte })]), null, JSON.stringify(punkte));
+  }
+  // Gäste erfahren die richtigen Optionen erst mit der Auflösung
   const g = welt();
-  g.tun('Mark', 'rundeStarten', { titel: 'T', fragen: [Object.assign({}, wahl, { auch: [0] })] });
+  g.tun('Mark', 'rundeStarten', { titel: 'T', fragen: [Object.assign({}, wahl, { punkte: [100, 40, 100, 85] })] });
   g.tun('Mark', 'rundeFrage', { frage: 'monat' });
-  g.tun('Jonas', 'rundeTipp', { frage: 'monat', tipp: 0 });
-  assert.ok(!('auch' in g.tun('Jonas', 'rundeStand').runde.frage));
+  g.tun('Jonas', 'rundeTipp', { frage: 'monat', tipp: 3 });
+  const vor = g.tun('Jonas', 'rundeStand').runde.frage;
+  assert.ok(!('richtig' in vor) && !('punkte' in vor) && !('loesung' in vor));
   g.tun('Mark', 'rundeAufloesen', { frage: 'monat' });
   const nach = g.tun('Jonas', 'rundeStand').runde.frage;
-  assert.deepStrictEqual([nach.loesung, nach.auch, nach.punkte], [2, [0], 100]);
+  assert.deepStrictEqual([nach.loesung, nach.richtig, nach.punkte], [2, [0, 2], 85]);
   // die Zahlenfrage danach rechnet weiter nach Abstand
   w.tun('Mark', 'rundeFrage', { frage: 'flaschen' });
   w.tun('Dave', 'rundeTipp', { frage: 'flaschen', tipp: 9000 });
@@ -170,7 +185,7 @@ test('Ablauf: starten, dabei sein, tippen, auflösen, Bestenliste, beenden', () 
   assert.strictEqual(w.tun('Jonas', 'rundeTipp', { frage: 'flaschen', tipp: -5 }).ok, false, 'ohne Vorzeichen kein Minus');
   assert.strictEqual(w.tun('Jonas', 'rundeTipp', { frage: 'flaschen', tipp: '9000' }).ok, false);
   assert.strictEqual(w.tun('Jonas', 'rundeTipp', { frage: 'gewinn', tipp: 1 }).ok, false, 'nur die offene Frage');
-  assert.strictEqual(w.tun('Mark', 'rundeTipp', { frage: 'flaschen', tipp: 10000 }).fehler, 'Wer präsentiert, rät nicht mit.');
+  assert.strictEqual(w.tun('Mark', 'rundeTipp', { frage: 'flaschen', tipp: 10000 }).fehler, 'Auf dem Gerät mit der Präsentation wird nicht getippt.');
 
   // Die Leitung sieht, wer getippt hat, aber keine Tipps und keine Punkte vor der Auflösung
   const leitung = w.tun('Mark', 'rundeStand').runde;
@@ -213,6 +228,78 @@ test('Ablauf: starten, dabei sein, tippen, auflösen, Bestenliste, beenden', () 
   assert.deepStrictEqual(w.tun('Mark', 'rundeBeenden'), { ok: true, runde: null });
   assert.ok(!(K.RUNDE_EIGENSCHAFT in w.props));
   assert.deepStrictEqual(w.tun('Jonas', 'rundeStand'), { ok: true, runde: null });
+});
+
+test('Leitung am Gerät (v61): Wer präsentiert, rät am eigenen Handy mit', () => {
+  const w = welt();
+  assert.strictEqual(w.tun('Mark', 'rundeStarten', { titel: 'T', fragen: FRAGEN, rundeSchluessel: 'zu kurz' }).fehler, K.FEHLER_ANFRAGE);
+  assert.strictEqual(w.tun('Mark', 'rundeStarten', { titel: 'T', fragen: FRAGEN, rundeSchluessel: undefined }).fehler, K.FEHLER_ANFRAGE);
+  starten(w);
+  assert.ok(!w.props[K.RUNDE_EIGENSCHAFT].includes(schluessel('Mark')), 'gespeichert ist nur der Hash des Schlüssels');
+  // Laptop: Leitung. Handy derselben Person: Gast, wird als dabei vermerkt
+  assert.strictEqual(w.tun('Mark', 'rundeStand').runde.rolle, 'leitung');
+  const handy = w.tun('Mark', 'rundeStand', { handy: true }).runde;
+  assert.strictEqual(handy.rolle, 'gast');
+  assert.ok(!('fragen' in handy), 'das Handy bekommt keine Sicht der Leitung');
+  assert.deepStrictEqual(w.tun('Mark', 'rundeStand').runde.dabei, ['Mark']);
+  // Befehle der Leitung gehen nur vom Gerät mit dem Schlüssel
+  for (const a of ['rundeFrage', 'rundeAufloesen']) assert.strictEqual(w.tun('Mark', a, { frage: 'flaschen', handy: true }).fehler, K.FEHLER_RUNDE_LEITUNG, a);
+  assert.strictEqual(w.tun('Mark', 'rundeFinale', { handy: true }).fehler, K.FEHLER_RUNDE_LEITUNG);
+  assert.strictEqual(w.tun('Mark', 'rundeFrage', { frage: 'flaschen', rundeSchluessel: schluessel('Jonas') }).fehler, K.FEHLER_RUNDE_LEITUNG);
+  w.tun('Mark', 'rundeFrage', { frage: 'flaschen' });
+  // Tippen: am Handy ja, am Laptop nein
+  assert.strictEqual(w.tun('Mark', 'rundeTipp', { frage: 'flaschen', tipp: 9900, handy: true }).runde.frage.tipp, 9900);
+  assert.strictEqual(w.tun('Mark', 'rundeTipp', { frage: 'flaschen', tipp: 10000 }).ok, false);
+  w.tun('Jonas', 'rundeTipp', { frage: 'flaschen', tipp: 9000 });
+  const auf = w.tun('Mark', 'rundeAufloesen', { frage: 'flaschen' }).runde;
+  assert.deepStrictEqual(auf.rangliste.map((x) => [x.name, x.punkte, x.platz]), [['Mark', 99, 1], ['Jonas', 90, 2]]);
+  assert.strictEqual(w.tun('Mark', 'rundeStand', { handy: true }).runde.frage.punkte, 99);
+  // Das Lebenszeichen kommt nur vom Gerät mit dem Schlüssel
+  w.zeit.ms += K.RUNDE_PULS_SCHREIBEN_MS;
+  const vorher = w.zaehler.schreiben;
+  w.tun('Mark', 'rundeStand', { puls: true, handy: true });
+  assert.strictEqual(w.zaehler.schreiben, vorher);
+  w.tun('Mark', 'rundeStand', { puls: true });
+  assert.strictEqual(w.zaehler.schreiben, vorher + 1);
+  // Beenden darf die Person von jedem ihrer Geräte (Ausweg nach einem Neuladen), jemand anderes nicht
+  assert.strictEqual(w.tun('Jonas', 'rundeBeenden').fehler, K.FEHLER_RUNDE_LEITUNG);
+  assert.deepStrictEqual(w.tun('Mark', 'rundeBeenden', { handy: true }), { ok: true, runde: null });
+});
+
+test('Finale (v61): Die Bestenliste sehen die Gäste erst, wenn die Leitung sie zeigt', () => {
+  const w = welt();
+  starten(w);
+  w.tun('Mark', 'rundeFrage', { frage: 'flaschen' });
+  w.tun('Jonas', 'rundeTipp', { frage: 'flaschen', tipp: 9000 });
+  w.tun('Dave', 'rundeStand');
+  w.tun('Mark', 'rundeAufloesen', { frage: 'flaschen' });
+  const vor = w.tun('Jonas', 'rundeStand').runde;
+  assert.strictEqual(vor.finale, false);
+  assert.deepStrictEqual(vor.rangliste, [], 'vor dem Finale keine Liste am Handy');
+  assert.strictEqual(vor.platz, 1, 'den eigenen Platz schon');
+  assert.strictEqual(w.tun('Jonas', 'rundeFinale').fehler, K.FEHLER_RUNDE_LEITUNG);
+  assert.strictEqual(w.tun('Mark', 'rundeFinale', { runde: 'andere' }).fehler, K.FEHLER_RUNDE_KEINE);
+  assert.strictEqual(w.tun('Mark', 'rundeFinale').runde.finale, true);
+  const nach = w.tun('Jonas', 'rundeStand').runde;
+  assert.strictEqual(nach.finale, true);
+  assert.deepStrictEqual(nach.rangliste, [{ name: 'Jonas', punkte: 90, platz: 1 }], 'nur wer getippt hat');
+  // Finale mit einer noch offenen Frage (die Leitung ist vorbeigesprungen): Die Frage ist zu, getippt wird nicht mehr
+  const v = welt();
+  starten(v);
+  v.tun('Mark', 'rundeFrage', { frage: 'flaschen' });
+  v.tun('Jonas', 'rundeTipp', { frage: 'flaschen', tipp: 9000 });
+  const fin = v.tun('Mark', 'rundeFinale').runde;
+  assert.deepStrictEqual(fin.fragen.map((x) => x.zustand), ['wartet', 'wartet']);
+  assert.strictEqual(v.tun('Dave', 'rundeTipp', { frage: 'flaschen', tipp: 9500 }).ok, false);
+  // zurück zu dieser Frage: wieder offen, das Finale ist aufgehoben, die Tipps sind noch da
+  const wieder = v.tun('Mark', 'rundeFrage', { frage: 'flaschen' }).runde;
+  assert.strictEqual(wieder.finale, false);
+  assert.deepStrictEqual(wieder.fragen[0].getippt, ['Jonas']);
+  assert.strictEqual(v.tun('Dave', 'rundeTipp', { frage: 'flaschen', tipp: 9500 }).ok, true);
+  // eine schon aufgelöste Frage noch einmal zeigen hebt das Finale nicht auf
+  v.tun('Mark', 'rundeAufloesen', { frage: 'flaschen' });
+  v.tun('Mark', 'rundeFinale');
+  assert.strictEqual(v.tun('Mark', 'rundeFrage', { frage: 'flaschen' }).runde.finale, true);
 });
 
 test('Eine offene Frage wartet wieder, wenn die Leitung eine andere öffnet; Tipps bleiben', () => {
@@ -327,7 +414,12 @@ test('rundeSperre: Gäste bekommen keine Zahlen, die Leitung alles, freie Aktion
     assert.deepStrictEqual(roh(k.rundeSperre(a, 'Jonas', w.u)), { ok: false, fehler: K.FEHLER_RUNDE_LAEUFT }, a);
   }
   for (const a of ['rundeStand', 'rundeTipp', 'pushAnmelden', 'pushAbmelden']) assert.strictEqual(k.rundeSperre(a, 'Jonas', w.u), null, a);
-  for (const a of ['uebersicht', 'ping', 'verlauf', 'buchen']) assert.strictEqual(k.rundeSperre(a, 'Mark', w.u), null, 'Leitung frei: ' + a);
+  for (const a of ['uebersicht', 'ping', 'verlauf', 'buchen']) assert.strictEqual(k.rundeSperre(a, 'Mark', w.u, { rundeSchluessel: schluessel('Mark') }), null, 'Leitung frei: ' + a);
+  // Das Handy derselben Person (ohne oder mit falschem Schlüssel) ist gesperrt wie alle anderen
+  for (const d of [undefined, {}, { rundeSchluessel: schluessel('Jonas') }, { rundeSchluessel: 'kein hex' }, { rundeSchluessel: 7 }]) {
+    assert.strictEqual(roh(k.rundeSperre('uebersicht', 'Mark', w.u, d)).gesperrt, true, JSON.stringify(d));
+    assert.strictEqual(roh(k.rundeSperre('uebersicht', 'Mark', w.u, d)).runde.rolle, 'gast');
+  }
   w.zeit.ms += K.RUNDE_PULS_MS + 1;
   assert.strictEqual(k.rundeSperre('uebersicht', 'Jonas', w.u), null, 'abgelaufen: wieder frei');
 });
@@ -354,6 +446,7 @@ function ganz() {
     let id;
     try { id = JSON.parse(g.props.runde).id; } catch (e) { id = undefined; }
     const mit = id && aktion !== 'rundeStand' && aktion !== 'rundeStarten' && aktion.indexOf('runde') === 0 ? { runde: id } : {};
+    if (name === 'Mark') mit.rundeSchluessel = schluessel('Mark'); // Marks Laptop leitet: Der Schlüssel geht bei jeder Anfrage mit
     return JSON.parse(api.doPost({ postData: { contents: JSON.stringify(Object.assign(mit, daten || {}, { code: codes[name], aktion: aktion })), type: 'text/plain' } }).text);
   };
   return { g, api, post };

@@ -2124,18 +2124,32 @@ body.runde-laeuft { overflow: hidden; }
 .runde-wahl { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .runde-wahl .chip { width: 100%; min-height: 52px; padding: 0 6px; font-size: 16px; animation: runde-feder 0.45s var(--feder) both; animation-delay: calc(var(--i, 0) * 0.035s); }
 .runde-wort { font-size: clamp(44px, 14vw, 80px); letter-spacing: -0.02em; }
+/* Finale am Handy (seit v61): Pokal bzw. Tröte federt herein und wippt, beim Sieger fällt Konfetti */
+.runde-mitte > .runde-pokal { font-size: 84px; line-height: 1; animation: runde-pokal 1.1s var(--feder) both, runde-wippen 2.4s ease-in-out 1.2s infinite; }
+@keyframes runde-pokal { 0% { opacity: 0; transform: translateY(-60px) scale(0.3) rotate(-18deg); } 100% { opacity: 1; transform: none; } }
+@keyframes runde-wippen { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) scale(1.06); } }
+.runde-konfetti { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.runde-kopf, .runde-fuss, .runde-mitte > :not(.runde-konfetti) { position: relative; z-index: 1; }
+.runde-mitte > .runde-konfetti { animation: none; }
+.runde-konfetti span { position: absolute; top: -40px; left: var(--x, 50%); font-size: 26px; animation: runde-fallen var(--zeit, 3s) linear var(--ab, 0s) 3 both; }
+@keyframes runde-fallen { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(110vh) rotate(340deg); opacity: 0.9; } }
 /* Antippen federt: Der gewählte Monat springt kurz auf, die Umrechnung in Euro blendet beim ersten Tippen ein */
 .runde-wahl .chip[aria-pressed="true"] { animation: runde-wahl 0.35s var(--feder) both; }
 @keyframes runde-wahl { 0% { transform: scale(0.9); } 60% { transform: scale(1.07); } 100% { transform: none; } }
 .runde-cent { animation: runde-hoch 0.4s var(--sanft) both; }
 /* steht hinter den Regeln oben, sonst gewännen sie gegen „Bewegung reduzieren“ (Codex v60) */
 @media (prefers-reduced-motion: reduce) {
-  .runde-wahl .chip, .runde-wahl .chip[aria-pressed="true"], .runde-cent { animation: none; }
+  .runde-wahl .chip, .runde-wahl .chip[aria-pressed="true"], .runde-cent, .runde-mitte > .runde-pokal { animation: none; }
+  .runde-konfetti { display: none; }
 }
 .runde .knopf { max-width: 420px; }
 .runde-fuss { flex: none; width: 100%; max-width: 420px; }
 .runde-platz { min-height: 22px; margin: 0 0 10px; font-size: 15px; font-weight: 600; }
 .runde-hinweis { margin: 0; font-size: 12px; color: var(--leise); }
+/* Ausweg für die Person, die leitet: unauffällig, erst beim zweiten Tippen */
+.runde-ende { margin: 10px auto 0; padding: 8px 12px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--leise); text-decoration: underline; cursor: pointer; }
+.runde-ende[hidden] { display: none; }
+.runde-ende:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 8px; }
 .runde-liste { list-style: none; width: 100%; padding: 0; text-align: left; }
 .runde-liste li { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; align-items: baseline; padding: 11px 0; border-top: 0.5px solid rgba(255, 255, 255, 0.14); font-size: 17px; }
 .runde-liste li:first-child { border-top: 0; }
@@ -2225,6 +2239,25 @@ body.runde-laeuft { overflow: hidden; }
 .praes-hinweis { position: absolute; left: 50%; bottom: 11vh; transform: translateX(-50%); margin: 0; padding: 10px 18px; border-radius: 99px;
   background: rgba(255, 255, 255, 0.14); box-shadow: var(--kante-fein); font-size: 15px; white-space: nowrap; }
 .praes-hinweis[hidden] { display: none; }
+/* Sieger-Folie (seit v61, Mark: „den Gewinner mehr hervorheben … Pokal oder Tröten-Smiley“): Der Pokal fällt herein und
+   wippt, der Name steht groß in der Akzentfarbe und pulsiert einmal auf, Konfetti regnet über die ganze Folie */
+.praes-sieger { align-items: center; text-align: center; }
+.praes-pokal { margin: 0 0 1vh; font-size: clamp(90px, 15vw, 260px); line-height: 1; }
+.praes-folie.aktiv > .praes-pokal { animation: praes-pokal 1.2s var(--feder) 0.2s both, praes-wippen 2.6s ease-in-out 1.5s infinite; }
+@keyframes praes-pokal { 0% { opacity: 0; transform: translateY(-40vh) scale(0.3) rotate(-25deg); } 100% { opacity: 1; transform: none; } }
+@keyframes praes-wippen { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) scale(1.05); } }
+.praes-siegername { color: var(--akzent); font-family: var(--schrift); font-weight: 800; letter-spacing: -0.03em; font-size: clamp(56px, 10vw, 200px); }
+.praes-folie.aktiv > .praes-siegername { animation: praes-siegername 1s var(--feder) 1.1s both; }
+@keyframes praes-siegername { 0% { opacity: 0; transform: scale(0.5); } 100% { opacity: 1; transform: none; } }
+.praes-konfetti { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 1 !important; transform: none !important; }
+/* Pokal, Name und Punkte stehen vor dem Konfetti, damit nichts sie verdeckt */
+.praes-sieger > :not(.praes-konfetti) { position: relative; z-index: 1; }
+.praes-konfetti span { position: absolute; top: -8vh; left: var(--x, 50%); font-size: calc(clamp(22px, 3vw, 52px) * var(--gross, 1));
+  animation: praes-fallen var(--zeit, 4s) linear var(--ab, 0s) infinite both; }
+@keyframes praes-fallen { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 8% { opacity: 1; } 100% { transform: translateY(118vh) rotate(380deg); opacity: 0.9; } }
+.praes-ohne .praes-pokal, .praes-ohne .praes-konfetti { display: none; }
+/* Platz 1 in der Bestenliste trägt den Pokal */
+.praes-bestenliste .praes-reihe.sieger .praes-name::after { content: ' 🏆'; }
 /* Zahl links, Grafik rechts */
 .praes-zwei { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 6vw; align-items: center; }
 .praes-links-teil, .praes-grafik { min-width: 0; }
@@ -2300,6 +2333,7 @@ body.runde-laeuft { overflow: hidden; }
   .praes-folie > *, .praes-links-teil > *, .praes-grafik > *, .praes-wachs, .praes-wachs.hoch, .praes-rect { transform: none; opacity: 1; }
   .praes-linie { stroke-dashoffset: 0; } .praes-linie.davor, .praes-punkt-ende { opacity: 1; }
   .praes-rauch, .praes-rauch i, .praes-zaehl, .praes-einheit, .geheim, .praes-reihe .praes-menge, .praes-jahr-bahn i, .praes-jahr-wert, .praes-person, .praes-puls, .praes-trend, .praes-reihe.sieger .praes-name, .praes-dreh, .praes-stimme,
+  .praes-folie.aktiv > .praes-pokal, .praes-folie.aktiv > .praes-siegername, .praes-konfetti span,
   .praes-ratebild .praes-wachs.hoch, .praes-folie.offen .praes-ratebild .praes-saeule.beste .praes-paar i { transition: none; animation: none; }
   .praes-folie.aktiv.praes-tipps .praes-reihe, .praes-folie.aktiv.praes-bestenliste .praes-reihe { animation: none; opacity: 1; }
   .praes-folie.offen[data-raetsel] .praes-zahl { animation: none; }

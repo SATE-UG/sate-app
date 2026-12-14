@@ -15,8 +15,14 @@
  *       optionen? }] }
  * Zwei Arten von Fragen: eine Zahl schätzen (Punkte nach Abstand) oder, mit `optionen` (Liste von Texten, z. B. die
  * Monate), eine davon wählen (seit v60; `loesung` und Tipp sind dann die Nummer der Option ab 0, richtig gibt 100 Punkte;
- * `auch` = weitere richtige Optionen bei einem Gleichstand).
+ * mit `punkte` (seit v61, eine Zahl von 0 bis 100 je Option, die richtige hat 100) gibt es auch für die anderen Optionen
+ * Punkte, z. B. beim besten Monat nach den Flaschen des getippten Monats; zwei gleich gute Monate haben dann beide 100).
+ * `finale` (seit v61): Die Leitung zeigt die Bestenliste; erst dann sehen die Gäste sie und wer gewonnen hat.
  * Listen statt Objekten mit Namen als Schlüssel: Ein Name wie „constructor“ stört so nichts.
+ * Wer leitet (seit v61): nicht der Name allein, sondern das Gerät, das die Runde gestartet hat. Es schickt bei jeder
+ * Anfrage seinen Schlüssel mit (`rundeSchluessel`, von der App zufällig erzeugt; gespeichert ist nur sein Hash in
+ * `schluessel`). Dieselbe Person ohne Schlüssel, also an ihrem Handy, ist ein Gast wie alle anderen: So kann auch
+ * mitraten, wer präsentiert (Mark: „wir wären ja dann zu 5“).
  * Sicherung gegen eine hängende Sperre: `puls` ist das letzte Lebenszeichen der Leitung. Ist es älter als
  * RUNDE_PULS_MS (Laptop zugeklappt, Tab geschlossen), gilt die Runde als beendet und alle sehen wieder ihre Zahlen.
  */
@@ -37,17 +43,34 @@ function rundeBytes_(text) {
   return n;
 }
 
+/** Punkte je Option einer Auswahl: genau eine Zahl von 0 bis 100 je Option, die Lösung hat 100. */
+function rundeOptionPunkte_(punkte, anzahl, loesung) {
+  return Array.isArray(punkte) && punkte.length === anzahl && punkte.every((p) => Number.isInteger(p) && p >= 0 && p <= 100) && punkte[loesung] === 100;
+}
+
+/**
+ * Kommt die Anfrage vom Gerät, das die Runde leitet? Name der Leitung und der Schlüssel, den nur dieses Gerät kennt
+ * (verglichen wird der Hash, in gleichbleibender Zeit).
+ */
+function rundeLeitet(r, name, daten, u) {
+  const s = daten ? daten.rundeSchluessel : null;
+  if (!r || r.leiter !== name || typeof s !== 'string' || !RUNDE_SCHLUESSEL_MUSTER.test(s) || typeof r.schluessel !== 'string') return false;
+  return gleich(u.sha256Hex(RUNDE_SCHLUESSEL_VORSATZ + s), r.schluessel);
+}
+
 /** Sieht `r` wie eine gespeicherte Runde aus? (Schutz gegen einen von Hand veränderten oder alten Eintrag) */
 function rundeForm_(r) {
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || typeof r.leiter !== 'string' || !r.leiter) return false;
   if (typeof r.titel !== 'string' || !rundeZahl2_(r.start) || !rundeZahl2_(r.puls) || !Array.isArray(r.dabei) || !Array.isArray(r.fragen)) return false;
   if (!(r.aktiv === null || typeof r.aktiv === 'string')) return false;
+  if (!(r.finale === undefined || typeof r.finale === 'boolean')) return false;
+  if (typeof r.schluessel !== 'string' || !r.schluessel) return false;
   if (!r.dabei.every((d) => Array.isArray(d) && typeof d[0] === 'string' && rundeZahl2_(d[1]))) return false;
   return r.fragen.length > 0 && r.fragen.every((f) => f && typeof f === 'object' && typeof f.id === 'string' && typeof f.titel === 'string' &&
     typeof f.einheit === 'string' && typeof f.vorzeichen === 'boolean' && rundeZahl_(f.loesung) && RUNDE_ZUSTAENDE.indexOf(f.zustand) >= 0 &&
     (f.optionen === undefined || (Array.isArray(f.optionen) && f.optionen.length >= 2 && f.optionen.every((o) => typeof o === 'string') &&
       Number.isInteger(f.loesung) && f.loesung >= 0 && f.loesung < f.optionen.length &&
-      (f.auch === undefined || (Array.isArray(f.auch) && f.auch.every((n) => Number.isInteger(n) && n >= 0 && n < f.optionen.length))))) &&
+      (f.punkte === undefined || rundeOptionPunkte_(f.punkte, f.optionen.length, f.loesung)))) &&
     Array.isArray(f.tipps) && f.tipps.every((t) => Array.isArray(t) && typeof t[0] === 'string' && rundeZahl_(t[1])));
 }
 function rundeZahl2_(w) { return typeof w === 'number' && isFinite(w); }
@@ -76,8 +99,8 @@ function rundePunkte(tipp, loesung) {
 
 /** Punkte für einen Tipp bei dieser Frage: bei einer Auswahl 100 für die richtige Option und sonst 0, bei einer Zahl nach Abstand. */
 function rundePunkteFrage(frage, tipp) {
-  // `auch`: weitere richtige Optionen (Gleichstand, z. B. zwei Monate mit gleich vielen Flaschen)
-  if (frage.optionen) return tipp === frage.loesung || (frage.auch || []).indexOf(tipp) >= 0 ? 100 : 0;
+  // Mit `punkte` je Option (z. B. bester Monat: nach den Flaschen des getippten Monats), sonst 100 oder 0
+  if (frage.optionen) return frage.punkte ? frage.punkte[tipp] || 0 : tipp === frage.loesung ? 100 : 0;
   return rundePunkte(tipp, frage.loesung);
 }
 
@@ -87,7 +110,7 @@ function rundePunkteFrage(frage, tipp) {
  */
 function rundeErgebnis(frage) {
   return frage.tipps.map((t) => ({ name: t[0], tipp: t[1], punkte: rundePunkteFrage(frage, t[1]),
-    abstand: frage.optionen ? (rundePunkteFrage(frage, t[1]) === 100 ? 0 : 1) : Math.abs(t[1] - frage.loesung) }))
+    abstand: frage.optionen ? 100 - rundePunkteFrage(frage, t[1]) : Math.abs(t[1] - frage.loesung) }))
     .sort((a, b) => a.abstand - b.abstand || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
@@ -119,11 +142,11 @@ function rundeRangliste(r) {
  * Auflösung, ihr Bildschirm hängt am Beamer) und die Bestenliste. Alle anderen: nur die Frage, die gerade dran ist,
  * ohne Lösung, bis aufgelöst ist; danach Lösung, eigener Tipp und Punkte, dazu der eigene Platz.
  */
-function rundeSicht(r, name) {
+function rundeSicht(r, name, leitung) {
   const rang = rundeRangliste(r);
   const aufgeloest = r.fragen.filter((f) => f.zustand === 'aufgeloest').length;
-  const basis = { id: r.id, titel: r.titel, leiter: r.leiter, aktiv: r.aktiv, aufgeloest: aufgeloest, fragenZahl: r.fragen.length };
-  if (name === r.leiter) {
+  const basis = { id: r.id, titel: r.titel, leiter: r.leiter, aktiv: r.aktiv, aufgeloest: aufgeloest, fragenZahl: r.fragen.length, finale: r.finale === true };
+  if (leitung) {
     return Object.assign(basis, {
       rolle: 'leitung',
       dabei: r.dabei.map((d) => d[0]),
@@ -142,7 +165,8 @@ function rundeSicht(r, name) {
     if (f.optionen) frage.optionen = f.optionen.slice();
     if (f.zustand === 'aufgeloest') {
       frage.loesung = f.loesung;
-      if (f.auch) frage.auch = f.auch.slice(); // Gleichstand: alle richtigen Optionen
+      // Auswahl: alle Optionen mit voller Punktzahl (bei einem Gleichstand mehrere)
+      if (f.optionen) frage.richtig = f.punkte ? f.punkte.map((p, i) => (p === 100 ? i : -1)).filter((i) => i >= 0) : [f.loesung];
       frage.punkte = mein ? rundePunkteFrage(f, mein[1]) : 0;
       const erg = rundeErgebnis(f);
       frage.rang = mein ? erg.map((x) => x.name).indexOf(name) + 1 : null;
@@ -151,8 +175,9 @@ function rundeSicht(r, name) {
   return Object.assign(basis, {
     rolle: 'gast', frage: frage, dabei: r.dabei.length,
     punkte: ich ? ich.punkte : 0, platz: ich && aufgeloest ? ich.platz : null, von: rang.length,
-    // Die Bestenliste (Namen und Punkte) dürfen alle sehen, sobald etwas aufgelöst ist
-    rangliste: aufgeloest ? rang.map((x) => ({ name: x.name, punkte: x.punkte, platz: x.platz })) : [],
+    // Die Bestenliste (Namen und Punkte) bekommen die Gäste erst zum Finale: Vorher verriete das Handy, wer vorn liegt,
+    // bevor die Folie es zeigt. Den eigenen Platz sehen sie schon vorher.
+    rangliste: r.finale === true ? rang.filter((x) => x.tipps > 0).map((x) => ({ name: x.name, punkte: x.punkte, platz: x.platz })) : [],
   });
 }
 
@@ -174,9 +199,9 @@ function rundeFragenPruefen(liste) {
       const optionen = f.optionen.map((o) => rundeText_(o, RUNDE_MAX_OPTION));
       if (optionen.some((o) => !o) || !Number.isInteger(f.loesung) || f.loesung < 0 || f.loesung >= optionen.length) return null;
       frage.optionen = optionen;
-      if (f.auch !== undefined) {
-        if (!Array.isArray(f.auch) || f.auch.length >= optionen.length || !f.auch.every((n) => Number.isInteger(n) && n >= 0 && n < optionen.length && n !== f.loesung)) return null;
-        if (f.auch.length) frage.auch = f.auch.slice();
+      if (f.punkte !== undefined) {
+        if (!rundeOptionPunkte_(f.punkte, optionen.length, f.loesung)) return null;
+        frage.punkte = f.punkte.slice();
       }
       frage.einheit = '';
       frage.vorzeichen = false;
@@ -197,6 +222,7 @@ function rundeFragenPruefen(liste) {
  *   rundeStarten { titel, fragen }     → neue Runde mit `name` als Leitung. Läuft schon eine von jemand anderem: Fehler.
  *   rundeFrage { runde, frage }        → (Leitung) diese Frage ist dran und offen für Tipps; eine andere offene wartet wieder.
  *   rundeAufloesen { runde, frage }    → (Leitung) Frage schließen, ab jetzt zählen ihre Punkte.
+ *   rundeFinale { runde }              → (Leitung) die Bestenliste ist dran: Jetzt sehen auch die Gäste sie und wer gewonnen hat.
  *   rundeBeenden { runde? }            → (Leitung) Runde löschen, die Sperre ist aufgehoben; mit `runde` nur genau diese.
  *   rundeTipp { runde, frage, tipp }   → (alle anderen) Tipp für die offene Frage abgeben oder ändern.
  * `runde` = die ID der Runde aus der Sicht: Was zu einer anderen (älteren) Runde gehört, ändert nichts.
@@ -208,15 +234,14 @@ function rundeAktion(aktion, daten, name, u) {
     const jetzt = u.jetzt().getTime();
     const r = rundeLesen(u.eigenschaften(), jetzt);
     if (!r) return { ok: true, runde: null };
-    const leitung = r.leiter === name;
-    // Lebenszeichen nur vom Gerät, auf dem die Präsentation läuft (`puls: true`): Das Handy der Leitung hält eine
-    // Runde nicht am Leben, deren Präsentation längst zu ist
+    const leitung = rundeLeitet(r, name, daten, u);
+    // Lebenszeichen nur vom Gerät, das leitet und auf dem die Präsentation läuft (`puls: true`)
     const puls = leitung && daten.puls === true;
     const noetig = leitung ? puls && jetzt - r.puls >= RUNDE_PULS_SCHREIBEN_MS : !r.dabei.some((d) => d[0] === name);
-    if (!noetig) return { ok: true, runde: rundeSicht(r, name) };
-    return rundeAendern_(u, name, (rr, ms) => {
+    if (!noetig) return { ok: true, runde: rundeSicht(r, name, leitung) };
+    return rundeAendern_(u, name, daten, (rr, ms) => {
       if (!rr) return { runde: null };
-      if (rr.leiter === name) { if (puls) rr.puls = ms; }
+      if (rundeLeitet(rr, name, daten, u)) { if (puls) rr.puls = ms; }
       else if (!rr.dabei.some((d) => d[0] === name) && rr.dabei.length < RUNDE_MAX_LEUTE) rr.dabei.push([name, ms]);
       return { runde: rr };
     }, true);
@@ -224,16 +249,19 @@ function rundeAktion(aktion, daten, name, u) {
   if (aktion === 'rundeStarten') {
     const titel = rundeText_(daten.titel, RUNDE_MAX_TITEL);
     const fragen = rundeFragenPruefen(daten.fragen);
-    if (!titel || !fragen) return { ok: false, fehler: FEHLER_ANFRAGE };
-    return rundeAendern_(u, name, (rr, ms) => {
+    if (!titel || !fragen || typeof daten.rundeSchluessel !== 'string' || !RUNDE_SCHLUESSEL_MUSTER.test(daten.rundeSchluessel)) return { ok: false, fehler: FEHLER_ANFRAGE };
+    return rundeAendern_(u, name, daten, (rr, ms) => {
+      // Dieselbe Person darf neu beginnen, auch ohne den alten Schlüssel (Seite neu geladen): Die alte Runde ist dann weg
       if (rr && rr.leiter !== name) return { fehler: 'Es läuft schon eine Runde von ' + rr.leiter + '.' };
-      return { runde: { id: u.zufall(), leiter: name, titel: titel, start: ms, puls: ms, dabei: [], aktiv: null, fragen: fragen } };
+      return { runde: { id: u.zufall(), leiter: name, schluessel: u.sha256Hex(RUNDE_SCHLUESSEL_VORSATZ + daten.rundeSchluessel), titel: titel, start: ms, puls: ms,
+        dabei: [], aktiv: null, fragen: fragen } };
     });
   }
   if (aktion === 'rundeBeenden') {
     // Mit `runde` (ID) endet nur genau diese Runde: Ein verspäteter Befehl löscht keine neue Runde derselben Leitung
     if (daten.runde !== undefined && typeof daten.runde !== 'string') return { ok: false, fehler: FEHLER_ANFRAGE };
-    return rundeAendern_(u, name, (rr) => {
+    // Beenden darf die Person, die leitet, von jedem ihrer Geräte (auch ohne Schlüssel): So bleibt nach einem Neuladen ein Ausweg
+    return rundeAendern_(u, name, daten, (rr) => {
       if (rr && rr.leiter !== name) return { fehler: FEHLER_RUNDE_LEITUNG };
       if (rr && daten.runde !== undefined && daten.runde !== rr.id) return { runde: rr, unveraendert: true };
       return { runde: null };
@@ -241,18 +269,30 @@ function rundeAktion(aktion, daten, name, u) {
   }
   // Ab hier gilt jeder Befehl nur für die Runde, deren ID er nennt (verspätete Befehle und Tipps einer alten Runde verpuffen)
   if (typeof daten.runde !== 'string' || !daten.runde) return { ok: false, fehler: FEHLER_ANFRAGE };
+  if (aktion === 'rundeFinale') {
+    return rundeAendern_(u, name, daten, (rr, ms) => {
+      if (!rr || rr.id !== daten.runde) return { fehler: FEHLER_RUNDE_KEINE };
+      if (!rundeLeitet(rr, name, daten, u)) return { fehler: FEHLER_RUNDE_LEITUNG };
+      rr.puls = ms;
+      rr.finale = true;
+      // Eine Frage, die noch offen ist (die Leitung ist an ihr vorbeigesprungen), ist damit zu
+      rr.fragen.forEach((x) => { if (x.zustand === 'offen') x.zustand = 'wartet'; });
+      return { runde: rr };
+    });
+  }
   if (aktion === 'rundeFrage' || aktion === 'rundeAufloesen') {
     if (typeof daten.frage !== 'string') return { ok: false, fehler: FEHLER_ANFRAGE };
-    return rundeAendern_(u, name, (rr, ms) => {
+    return rundeAendern_(u, name, daten, (rr, ms) => {
       if (!rr || rr.id !== daten.runde) return { fehler: FEHLER_RUNDE_KEINE };
-      if (rr.leiter !== name) return { fehler: FEHLER_RUNDE_LEITUNG };
+      if (!rundeLeitet(rr, name, daten, u)) return { fehler: FEHLER_RUNDE_LEITUNG };
       const f = rr.fragen.filter((x) => x.id === daten.frage)[0];
       if (!f) return { fehler: FEHLER_ANFRAGE };
       rr.puls = ms;
       if (aktion === 'rundeAufloesen') { f.zustand = 'aufgeloest'; rr.aktiv = f.id; return { runde: rr }; }
       // Nur eine Frage ist offen: Eine andere, die noch nicht aufgelöst ist, wartet wieder (ihre Tipps bleiben)
       rr.fragen.forEach((x) => { if (x !== f && x.zustand === 'offen') x.zustand = 'wartet'; });
-      if (f.zustand === 'wartet') f.zustand = 'offen';
+      // Zurück zu einer Frage, die noch zu raten ist: Das Finale ist damit wieder aufgehoben
+      if (f.zustand === 'wartet') { f.zustand = 'offen'; rr.finale = false; }
       rr.aktiv = f.id;
       return { runde: rr };
     });
@@ -260,11 +300,12 @@ function rundeAktion(aktion, daten, name, u) {
   if (aktion === 'rundeTipp') {
     if (typeof daten.frage !== 'string' || !rundeZahl_(daten.tipp)) return { ok: false, fehler: FEHLER_ANFRAGE };
     const tipp = Math.round(daten.tipp);
-    return rundeAendern_(u, name, (rr, ms) => {
+    return rundeAendern_(u, name, daten, (rr, ms) => {
       if (!rr || rr.id !== daten.runde) return { fehler: FEHLER_RUNDE_KEINE };
-      if (rr.leiter === name) return { fehler: 'Wer präsentiert, rät nicht mit.' };
+      // Vom Gerät mit der Präsentation wird nicht getippt (dort stehen die Lösungen); am eigenen Handy darf auch die Leitung
+      if (rundeLeitet(rr, name, daten, u)) return { fehler: 'Auf dem Gerät mit der Präsentation wird nicht getippt.' };
       const f = rr.fragen.filter((x) => x.id === daten.frage)[0];
-      if (!f || rr.aktiv !== f.id || f.zustand !== 'offen') return { fehler: 'Für diese Frage kann gerade nicht getippt werden.' };
+      if (!f || rr.aktiv !== f.id || f.zustand !== 'offen' || rr.finale === true) return { fehler: 'Für diese Frage kann gerade nicht getippt werden.' };
       if (tipp < 0 && !f.vorzeichen) return { fehler: FEHLER_ANFRAGE };
       if (f.optionen && (!Number.isInteger(daten.tipp) || tipp >= f.optionen.length)) return { fehler: FEHLER_ANFRAGE };
       const mein = f.tipps.filter((t) => t[0] === name)[0];
@@ -285,7 +326,7 @@ function rundeAktion(aktion, daten, name, u) {
  * `aendern` gibt { runde } (neuer Stand, null = löschen) oder { fehler } zurück. `still`: Gibt es keine Runde, ist das
  * kein Schreiben wert. Antwort { ok: true, runde: Sicht von `name` } bzw. { ok: false, fehler }.
  */
-function rundeAendern_(u, name, aendern, still) {
+function rundeAendern_(u, name, daten, aendern, still) {
   const s = u.mitSperre(() => {
     const ms = u.jetzt().getTime();
     const alt = rundeLesen(u.eigenschaftenFrisch(), ms);
@@ -300,21 +341,22 @@ function rundeAendern_(u, name, aendern, still) {
     } else if (!still || alt) {
       u.rundeSchreiben(null);
     }
-    return { ok: true, runde: e.runde ? rundeSicht(e.runde, name) : null };
+    return { ok: true, runde: e.runde ? rundeSicht(e.runde, name, rundeLeitet(e.runde, name, daten, u)) : null };
   });
   if (s.gesperrt) return { ok: false, fehler: FEHLER_BESCHAEFTIGT };
   return s.wert;
 }
 
 /**
- * Sperre für alle außer der Leitung, solange eine Runde läuft: Antwort auf jede Aktion, die Zahlen liefern oder etwas
+ * Sperre für alle außer dem Gerät der Leitung, solange eine Runde läuft: Antwort auf jede Aktion, die Zahlen liefern oder etwas
  * buchen würde, oder null (keine Runde, `name` leitet sie, oder die Aktion ist frei). `uebersicht` und `ping` bekommen
  * { ok: true, gesperrt: true, runde } (die App schaltet damit in den Präsentationsmodus), alles andere einen Fehler.
  */
-function rundeSperre(aktion, name, u) {
+function rundeSperre(aktion, name, u, daten) {
   if (RUNDE_FREIE_AKTIONEN.indexOf(aktion) >= 0) return null;
   const r = rundeLesen(u.eigenschaften(), u.jetzt().getTime());
-  if (!r || r.leiter === name) return null;
-  if (aktion === 'uebersicht' || aktion === 'ping') return { ok: true, name: name, gesperrt: true, runde: rundeSicht(r, name) };
+  // Frei ist nur das Gerät, das leitet (Name und Schlüssel); das Handy derselben Person ist gesperrt wie alle anderen
+  if (!r || rundeLeitet(r, name, daten, u)) return null;
+  if (aktion === 'uebersicht' || aktion === 'ping') return { ok: true, name: name, gesperrt: true, runde: rundeSicht(r, name, false) };
   return { ok: false, fehler: FEHLER_RUNDE_LAEUFT };
 }

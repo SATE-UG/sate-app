@@ -171,10 +171,40 @@
         if (!liste.length) return h('p', { class: 'praes-unter', text: 'Noch keine Punkte.' });
         // Von hinten nach vorn: Platz 1 erscheint zuletzt
         const zeilen = liste.slice(0, 8);
-        return reihen(zeilen.map((x, i) => ({ name: x.name, nr: x.platz, wert: x.punkte, klasse: x.platz === 1 ? 'hell' : '', sieger: x.platz === 1, spaet: zeilen.length - 1 - i,
+        return reihen(zeilen.map((x, i) => ({ name: x.name, nr: x.platz, wert: x.punkte, klasse: x.platz === 1 ? 'hell' : '', sieger: x.platz === 1 && x.punkte > 0, spaet: zeilen.length - 1 - i,
           text: zahl(x.punkte) + (x.punkte === 1 ? ' Punkt' : ' Punkte') })), 'Bestenliste');
       });
     }
+    // Sieger-Folie (seit v61): wer vorn liegt, mit Punkten; bei Gleichstand alle
+    const siegerName = wurzel.querySelector('.praes-siegername');
+    if (siegerName) {
+      const vorn = r ? r.rangliste.filter((x) => x.platz === 1 && x.tipps > 0 && x.punkte > 0) : [];
+      const namen = vorn.map((x) => x.name);
+      siegerName.textContent = !namen.length ? 'Niemand' : namen.length > 1 ? namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1] : namen[0];
+      wurzel.querySelector('.praes-siegerpunkte').textContent = vorn.length ? 'mit ' + zahl(vorn[0].punkte) + (vorn[0].punkte === 1 ? ' Punkt' : ' Punkten') : 'Diesmal hat niemand gepunktet.';
+      wurzel.querySelector('.praes-siegertitel').textContent = namen.length > 1 ? 'Gewonnen haben' : 'Gewonnen hat';
+      // Ohne Sieger kein Pokal und kein Konfetti
+      siegerName.closest('.praes-folie').classList.toggle('praes-ohne', !namen.length);
+    }
+  }
+
+  /**
+   * Konfetti für die Sieger-Folie (Mark: „Pokal oder Tröten-Smiley“): Zeichen, die von oben herunterfallen. Bei jedem
+   * Betreten der Folie neu, damit es wieder regnet. Lage, Tempo und Größe per CSSOM (die CSP erlaubt keine style-Attribute).
+   */
+  function konfetti(f) {
+    const e = f ? f.querySelector('.praes-konfetti') : null;
+    if (!e) return;
+    if (ruhig()) { e.replaceChildren(); return; }
+    const ZEICHEN = ['🎉', '🥂', '✨', '🏆', '🎉', '🍾', '✨', '🎉'];
+    S.fuellen(e, Array.from({ length: 34 }, (x, i) => {
+      const z = h('span', { text: ZEICHEN[i % ZEICHEN.length] });
+      z.style.setProperty('--x', ((i * 29 + 7) % 100) + '%');
+      z.style.setProperty('--zeit', (3.2 + ((i * 7) % 12) / 4) + 's');
+      z.style.setProperty('--ab', (((i * 11) % 30) / 9) + 's');
+      z.style.setProperty('--gross', (0.8 + ((i * 5) % 7) / 6) + '');
+      return z;
+    }));
   }
 
   async function rundeStarten(ev) {
@@ -211,6 +241,8 @@
       const dran = rundeStand().aktiv === id;
       if (f.classList.contains('verdeckt')) { if (!q || q.zustand !== 'offen' || !dran) p = S.runde.frage(id); }
       else if (!dran) p = S.runde.frage(id); // zurück auf einer aufgelösten Frage: Die Handys zeigen wieder diese
+    } else if (f && (f.classList.contains('praes-bestenliste') || f.classList.contains('praes-sieger')) && !rundeStand().finale) {
+      p = S.runde.finale(); // Bestenliste auf der Folie: Jetzt sehen sie auch die Handys, samt Sieger
     }
     if (!p) return;
     befehle++;
@@ -295,9 +327,12 @@
     const index = werte.indexOf(top);
     const m = d.monate[index];
     const namen = d.monate.slice(0, werte.length).map((x) => H.monatName(x.monat));
-    // Gleichstand: weitere Monate mit genauso vielen Flaschen zählen beim Tippen auch als richtig (`auch`)
+    // Gleichstand: weitere Monate mit genauso vielen Flaschen sind genauso richtig
     const auch = werte.map((w, i) => (w === top && i !== index ? i : -1)).filter((i) => i >= 0);
-    return { index: index, auch: auch, flaschen: top, werte: werte, name: H.monatName(m.monat), namen: namen,
+    // Punkte je Monat (seit v61, Mark: ganz oder gar nicht war „zu extrem“): so viel Prozent der Flaschen des besten Monats
+    // der getippte hatte. Wer den zweitbesten Monat tippt, liegt damit so knapp daneben wie bei einer Zahl.
+    const punkte = werte.map((w) => (w === top ? 100 : Math.max(0, Math.min(99, Math.round((w / top) * 100)))));
+    return { index: index, auch: auch, punkte: punkte, flaschen: top, werte: werte, name: H.monatName(m.monat), namen: namen,
       wort: [namen[index]].concat(auch.map((i) => namen[i])).join(' und '),
       vorjahr: m.vorjahr && istZahl(m.vorjahr.flaschen) ? m.vorjahr.flaschen : null };
   }
@@ -392,18 +427,20 @@
      * Folie zum Mitraten, die auch eine Frage der Tipprunde ist. Mit laufender Runde folgt ihr eine Folie mit den Tipps.
      * `f` null (die Zahl gibt es nicht) → nichts.
      */
-    const quiz = (f, id, titel, einheit, loesung, vorzeichen, optionen, auch) => {
+    const quiz = (f, id, titel, einheit, loesung, vorzeichen, optionen, optionPunkte) => {
       if (!f) return [];
       raetsel(f);
       f.dataset.frage = id;
       const frage = { id: id, titel: titel, einheit: einheit || '', vorzeichen: !!vorzeichen, loesung: Math.round(loesung) };
       // Frage mit Auswahl (seit v60): die Lösung ist die Nummer der richtigen Option
       if (optionen) frage.optionen = optionen;
-      if (optionen && auch && auch.length) frage.auch = auch;
+      if (optionen && optionPunkte) frage.punkte = optionPunkte;
       fragen.push(frage);
       return mitRunde ? [f, folie('praes-tipps-' + id + ' praes-tipps', label('Eure Tipps'),
-        unter(h('strong', { text: titel }), optionen ? ' ' + [frage.loesung].concat(frage.auch || []).map((i) => optionen[i]).join(' und ') : ': ' + zahl(loesung) + (einheit ? ' ' + einheit : '')),
-        h('div', { class: 'praes-tippliste', 'data-frage': id }))] : [f];
+        unter(h('strong', { text: titel }), optionen ? ' ' + optionen.filter((o, i) => i === frage.loesung || (optionPunkte && optionPunkte[i] === 100)).join(' und ')
+          : ': ' + zahl(loesung) + (einheit ? ' ' + einheit : '')),
+        h('div', { class: 'praes-tippliste', 'data-frage': id }),
+        optionen && optionPunkte ? h('p', { class: 'praes-klein', text: 'Punkte: so viel Prozent der Flaschen des besten Monats hatte der getippte Monat' }) : null)] : [f];
     };
     /** Zeile unter der verhüllten Zahl: wer schon getippt hat (nur mit Runde, füllt rundeZeichnen). */
     const getippt = (id) => (mitRunde ? h('p', { class: 'praes-unter praes-getippt', 'data-frage': id }) : null);
@@ -444,7 +481,7 @@
       quiz(su ? folie('praes-umsatz praes-mitte', label('Umsatz ' + d.jahr), gross(su.umsatz, '€'), getippt('umsatz'),
         geheim(v ? trend(v.umsatz, v.jahr, d.laeuft ? v.bis : null) : null),
         jahresSaeulen(d.reihe, d.jahr, 'umsatz', (x) => H.euroFormat(x), 'Umsatz')) : null, 'umsatz', 'Umsatz ' + d.jahr, '€', su ? su.umsatz : 0),
-      quiz(bm ? rateMonatFolie(d, bm, getippt('monat')) : null, 'monat', 'Welcher Monat war der beste?', '', bm ? bm.index : 0, false, bm ? bm.namen : null, bm ? bm.auch : null),
+      quiz(bm ? rateMonatFolie(d, bm, getippt('monat')) : null, 'monat', 'Welcher Monat war der beste?', '', bm ? bm.index : 0, false, bm ? bm.namen : null, bm ? bm.punkte : null),
       quiz(bm ? folie('praes-monatflaschen praes-mitte', label(monatTitel), gross(bm.flaschen), getippt('monatflaschen'),
         geheim(istZahl(bm.vorjahr) && bm.vorjahr > 0 ? 'Im ' + bm.name + ' ' + (d.jahr - 1) + ' waren es ' + zahl(bm.vorjahr) : null)) : null,
       'monatflaschen', monatTitel, '', bm ? bm.flaschen : 0),
@@ -482,7 +519,12 @@
       // Der Bestand steht gleich da (Mark: hier braucht es kein Raten)
       istZahl(d.bestand) ? folie('praes-lager praes-mitte', label('Im Lager'), gross(d.bestand, 'Flaschen'), unter('Stand ' + H.datumText(d.heute))) : null,
       mitRunde ? folie('praes-bestenliste', label('Bestenliste'), h('div', { class: 'praes-bestliste' }),
-        unter('Bis zu 100 Punkte je Frage: für jedes Prozent daneben einen weniger, der Monat zählt ganz oder gar nicht')) : null,
+        unter('Bis zu 100 Punkte je Frage: je näher an der Lösung, desto mehr')) : null,
+      // Wer gewonnen hat, groß mit Pokal und Konfetti (seit v61); füllt rundeZeichnen, das Konfetti startet gehe()
+      mitRunde ? folie('praes-sieger', h('p', { class: 'praes-pokal', 'aria-hidden': 'true', text: '🏆' }),
+        h('p', { class: 'praes-label praes-siegertitel', text: 'Gewonnen hat' }),
+        h('h1', { class: 'praes-haupt praes-siegername' }), h('p', { class: 'praes-unter praes-siegerpunkte' }),
+        h('div', { class: 'praes-konfetti', 'aria-hidden': 'true' })) : null,
       folie('praes-ende', h('img', { class: 'praes-logo', src: 'bilder/logo.png', alt: 'SATE' }), h('h1', { class: 'praes-haupt' }, h('strong', { text: 'Trink' }), ' SATE!'), unter('Danke.')),
     ).filter(Boolean);
   }
@@ -576,6 +618,7 @@
     wurzel.querySelector('.praes-stelle').textContent = 'Folie ' + (stelle + 1) + ' von ' + folien.length + (zu ? '. Die Zahl ist noch verhüllt, weiter löst auf.' : '');
     cancelAnimationFrame(lauf);
     if (zu) flimmern(f); else { flimmern(null); zaehlen(f); }
+    konfetti(f);
     // Tipprunde: verhüllt ist die Frage offen für Tipps, sobald die Zahl dasteht, ist sie aufgelöst
     if (mitRunde && f.dataset.frage && !zu && aufzuloesen.indexOf(f.dataset.frage) < 0) aufzuloesen.push(f.dataset.frage);
     rundeAbgleichen();

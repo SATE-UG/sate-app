@@ -385,8 +385,11 @@ const RUNDE_MAX_ZAHL = 1000000000;
 /** Eine Skripteigenschaft fasst rund 9 kB: Darüber wird nicht geschrieben (gezählt in UTF-8-Bytes). */
 const RUNDE_MAX_BYTES = 8000;
 const RUNDE_ID_MUSTER = /^[a-z]{1,20}$/;
+/** Schlüssel des Geräts, das leitet (seit v61): 32 bis 64 Hex-Zeichen, von der App zufällig erzeugt; gespeichert wird nur sein Hash. */
+const RUNDE_SCHLUESSEL_MUSTER = /^[0-9a-f]{32,64}$/;
+const RUNDE_SCHLUESSEL_VORSATZ = 'sate-runde-v1\n';
 /** Aktionen der Runde (rundeAktion). */
-const RUNDE_AKTIONEN = ['rundeStand', 'rundeStarten', 'rundeFrage', 'rundeAufloesen', 'rundeBeenden', 'rundeTipp'];
+const RUNDE_AKTIONEN = ['rundeStand', 'rundeStarten', 'rundeFrage', 'rundeAufloesen', 'rundeFinale', 'rundeBeenden', 'rundeTipp'];
 /** Was auch während einer Runde alle dürfen: die Runde selbst und die Mitteilungen aufs Handy (keine Zahlen). */
 const RUNDE_FREIE_AKTIONEN = RUNDE_AKTIONEN.concat(['pushAnmelden', 'pushAbmelden']);
 const FEHLER_RUNDE_LAEUFT = 'Gerade läuft die Präsentation. Danach geht es hier weiter.';
